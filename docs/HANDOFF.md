@@ -1,5 +1,34 @@
+# Estado em 2026-12-21
+Resumo do que entrou na `main` do fork `brinelso/Sistema-de-controle-interno` depois da Etapa 12. Os blocos abaixo seguem como histórico; onde o código já os contradiz há a marca **[RESOLVIDO em …]**.
+
+- **B1, conversão de lead atômica** (PR #1, commit `cb7b127`, branch `etapa-13-conversao-leads`): `app/api/tools/leads/[id]/convert/route.ts` converte o lead e cria o Card numa única transação, com trava contra conversão dupla (a segunda chamada devolve 400 com o mesmo `cardId`) e unidade de vendas lida de `COMMERCIAL_CONFIG.salesUnitCode`. Prova: `test:int` 183/183 em `scitec_test`, incluindo duas conversões simultâneas (1 Card).
+- **D1, fila "Cards aguardando plano"** (PR #2, commit `876366d`, merge `13b9011`, branch `etapa-14-plano-projetos`): seção em `/projetos` (`components/execucao/PlanQueueSection.tsx`) com gaveta que abre o `ProjectPlanEditor` sem abrir o Card; API `GET /api/cards/awaiting-plan?situacao=pendente|confirmado` (`lib/commercial/plan-queue.ts`); permissão `canViewPlanQueue` em `lib/permissions.ts`. Entram Cards da unidade de vendas na etapa `RP`, não cancelados; `pendente` = sem plano ou em rascunho. Salvar alteração em plano confirmado volta a Rascunho e recoloca o Card na fila; reconfirmar é ação explícita e registra quem e quando no histórico (`PLAN_CONFIRMED`). Prova: `test:int` 189/189, CI verde, navegador com os quatro perfis (descrição do PR #2).
+
+**Matriz de permissões da D1** (fila / abrir plano / editar / confirmar):
+| Perfil | Fila | Abrir plano | Editar | Confirmar |
+|---|---|---|---|---|
+| Diretoria de Projetos (inclusive quem acumula Presidência) | sim | sim | sim | sim |
+| Presidência (Presidente, Vice) | leitura | leitura | 403 | 403 |
+| Gerente e assessor de Negócios | 403 (veem o plano no Card do funil) | no Card | 403 | 403 |
+| Outras unidades, pendente, inativo | 403 | 403 | 403 | 403 |
+| Hierarquia indisponível / sem sessão | 503 / 401 | idem | idem | idem |
+
+**Pendente para o piloto**
+- E-mail P-1: sem provedor; só `NoopEmailSender` (`lib/execucao/notify.ts`). Também P-6, P-7, P-8, P-11, P-14 e as tarefas de execução 12.2/11.2/11.3 e testes 7.5, 7.6, 9.7.
+- Roteiros manuais A, B e C (Etapa 10) e leitor de tela real (VoiceOver/NVDA) não executados, inclusive na gaveta do plano da D1.
+- `npm run lint` não funciona: `next lint` sem ESLint instalado nem configurado.
+- Desempenho da fila "Cards aguardando plano" não medido; o critério "número da lista = indicador" também não. Faltam testes do campo cliente preenchido e do teto de 100 itens.
+- Rótulos visíveis no `ProjectPlanEditor` em 360/390 px (anterior à D1).
+- D4 "Propostas em aberto": definição diferente por tela, decisão pendente.
+- B24, piloto shadcn/ui na visão Projetos de `/paineis`: aguarda a decisão 04 (proposta); nada implementado.
+- Migrações com data fora da regra do `AGENTS.md` (`20261015` a `20261020`): não renomear sem confirmar que nenhum banco compartilhado as aplicou. Carimbo da `20261211201100` aguarda confirmação do dono.
+- Tabela `CardAttachment`: ainda no schema (`Card.attachment`), sem escritor desde a remoção da rota legada; decidir se sai (D7).
+- `isProposalPhaseName` ainda decide o anexo em etapas `NAO_CLASSIFICADA` (`lib/card-attachment.ts:44`, `components/modals/CardDetailModal.tsx:200`): tarefa 3.2 segue aberta.
+- Integração no CI (D5, branch `etapa-15-ci-integracao`): job `integracao` com PostgreSQL 16 descartável roda as migrações num banco vazio e `npm run test:int`; falha se a suíte for pulada. Integrar a D5 antes desta documentação. A primeira execução no GitHub confirma o funcionamento.
+- Também abertos: funil com só GANHO classificado não gera Fechamento; papel DIREX inexistente; CSV sem BOM na Triagem quebra acentos; `ExecucaoError` desconhecido no Fechamento; nada implantado (migrações só em `scitec_test`).
+
 # Etapa 12 — Área de análise em /paineis (2026-12-14)
-Este bloco é o estado mais recente. Spec: `.kiro/specs/paineis-analise/`. Branch `etapa-12-redesign-paineis` (a partir de `11beef08`, topo da `etapa-10-fluxo-comercial`). Sem migração e sem campo novo no schema. PR aberto com base `etapa-10-fluxo-comercial` (PR #16 ainda aberto): **depois do merge do #16, trocar a base do PR para `main`.** `scitec_dev` e `DATABASE_URL` não foram tocados; nenhum seed nem `prisma migrate reset` foi rodado.
+Este bloco era o estado mais recente até a Etapa 12 (ver "Estado em 2026-12-21" acima). Spec: `.kiro/specs/paineis-analise/`. Branch `etapa-12-redesign-paineis` (a partir de `11beef08`, topo da `etapa-10-fluxo-comercial`). Sem migração e sem campo novo no schema. PR aberto com base `etapa-10-fluxo-comercial` (PR #16 ainda aberto): **depois do merge do #16, trocar a base do PR para `main`.** `scitec_dev` e `DATABASE_URL` não foram tocados; nenhum seed nem `prisma migrate reset` foi rodado.
 
 ## Resumo da Etapa 12 (Lotes 1 a 3)
 - `/paineis` virou a área de análise com três visões: **Geral**, **Negócios** e **Projetos**; o antigo hub foi para `/paineis/diretorio`. Período 7/30/90 dias ou personalizado, comparação com o período anterior (só em indicadores "No período"), filtros com chips, estado na URL, lista do recorte (`DrillDownPanel`) e rótulo de escopo ("Situação atual" ou "No período") em todo indicador.
@@ -49,7 +78,7 @@ Capturas em `/tmp/demo-shots/etapa12/` (**53 arquivos, PNGs e notas, não commit
 ## Pontos de decisão do dono
 - **DIREX.** Não existe papel DIREX no código nem no schema (papéis semeados: PRESIDENCIA e VICE_PRESIDENCIA com `globalRole`; DIRETORIA_PROJETOS e DIRETORIA_COMERCIAL, esta sem permissão). Nada foi ampliado: a Visão Negócios é de membros de Negócios, Presidência e Vice. Para incluir a DIREX, diga quem é (por exemplo titulares de DIRETORIA_PROJETOS e DIRETORIA_COMERCIAL, ou um papel novo).
 - **Filtro "responsável" em Projetos.** O schema não tem responsável do projeto. O único vínculo confiável é a equipe da etapa (`ProjectStageMember`, o mesmo usado por `canViewProjectDetail`). O parser aceita `resp` em Projetos com esse significado ("pessoa na equipe de alguma etapa"); a tela deve rotulá-lo assim, não como "responsável" (Lote 2).
-- **Diretoria de Projetos e o plano comercial** continua pendente (bloco da Etapa 11): a Diretoria vê os agregados de Projetos e o detalhe de todo projeto, mas recebe 403 em Negócios e não abre o Card do funil; decidir se ganha leitura do Card/plano ou um atalho. A Etapa 12 não alterou isso.
+- **[RESOLVIDO em 2026-12-21 pela D1, PR #2, `876366d`: a Diretoria monta e confirma o plano pela fila "Cards aguardando plano" em `/projetos`, sem abrir o Card.]** **Diretoria de Projetos e o plano comercial** continua pendente (bloco da Etapa 11): a Diretoria vê os agregados de Projetos e o detalhe de todo projeto, mas recebe 403 em Negócios e não abre o Card do funil; decidir se ganha leitura do Card/plano ou um atalho. A Etapa 12 não alterou isso.
 ## Limites do Lote 1 (superados em parte pelos Lotes 2 e 3 abaixo)
 - Os indicadores de projetos usam só os projetos abertos para "ativos", "atrasados" e prazos; "entregues" conta `CONCLUIDO` com `completedAt` na janela. Nenhum gráfico novo: prazos e situação aparecem como cartões; os gráficos são do Lote 2.
 - `detail` em Projetos (etapas atrasadas, pendências, valor concluído) só existe para quem vê detalhe de algum projeto; para os demais vale `null`.
@@ -125,7 +154,7 @@ Os três usam só `TEST_DATABASE_URL` (de `.env.test`) e recusam banco que não 
 **Atenção:** a demonstração nomeia gerentes oficiais (`UnitManagerAssignment`) que conflitam com os testes de integração. **Rode `npm run demo:fixtures:clean` antes de `npm run test:int`** e recarregue a demonstração depois, se precisar.
 
 ## Pendências de validação
-1. **Diretoria de Projetos não abre o Card do funil de Negócios pela interface.** No fluxo da conferência, o plano foi confirmado pela API, de dentro da sessão dela. Decisão de produto pendente: dar à Diretoria acesso de leitura ao Card (ou um atalho a partir do plano) ou manter assim.
+1. **[RESOLVIDO em 2026-12-21 pela D1, PR #2, `876366d`: fila "Cards aguardando plano" em `/projetos` com o editor do plano numa gaveta; a Diretoria continua sem abrir o Card inteiro, por decisão (opção A).]** **Diretoria de Projetos não abre o Card do funil de Negócios pela interface.** No fluxo da conferência, o plano foi confirmado pela API, de dentro da sessão dela. Decisão de produto pendente: dar à Diretoria acesso de leitura ao Card (ou um atalho a partir do plano) ou manter assim.
 2. **Leitor de tela real (VoiceOver/NVDA) não executado.** A tabela sr-only faz o leitor ler a lista das barras e também a tabela (conteúdo repetido); avaliar com leitor real.
 3. **Bug antigo, fora do escopo:** CSV UTF-8 sem BOM na Triagem Rápida quebra os acentos.
 4. No celular, títulos longos ficam truncados com reticências.
@@ -363,7 +392,7 @@ Spec `.kiro/specs/fluxo-comercial-funil-dashboard/`, branch `etapa-10-fluxo-come
 
 **5. Tarefas que ficaram ABERTAS, com a lacuna exata.**
 - **2.16:** "exatamente um `CommercialEvent`" e "documento preservado" dependem do repositório e do banco (integração 10.8).
-- **3.2:** `isProposalPhaseName` só deixa de ser consultada quando a rota antiga `attachment/route.ts` for removida (7.13, lote 3).
+- **3.2:** `isProposalPhaseName` só deixa de ser consultada quando a rota antiga `attachment/route.ts` for removida (7.13, lote 3). **[Rota removida em `cc15836`; 3.2 segue aberta em 2026-12-21: `isProposalPhaseName` ainda é consultada para etapas `NAO_CLASSIFICADA` em `lib/card-attachment.ts:44` e `components/modals/CardDetailModal.tsx:200`.]**
 - **3.4:** `currentProposalVersion`, `nextAttachmentVersion`, `canDeleteProposalVersion` e `buildValueHistory` existem e estão testadas, mas não estão ligadas às rotas (lote 3).
 - **3.7:** a decisão de extração por RP é verificada na rota `extract` (`tests/funnel/proposal-extract-route.test.ts`), mas falta função pura para a propriedade.
 - **3.10:** a origem de `hasProposalPdf` (`CardDocumentAttachment`) é verificada no repositório (lote 3 e integração 10.5).
@@ -413,7 +442,7 @@ Spec `.kiro/specs/fluxo-comercial-funil-dashboard/`, branch `etapa-10-fluxo-come
 - Ajustes em testes existentes: `engine.p6` ganhou a exceção `PERDIDO` para `GANHO` (ponto extra de congelamento do valor original); testes de reunião que fixavam o comportamento antigo foram atualizados; mocks de `routes-errors-attachments` foram ajustados.
 - Resultado numérico do lote 3: ver relatório final do orquestrador.
 
-**4. Auditoria da rota legada `app/api/cards/[id]/attachment/route.ts` (tarefas 7.13 e 3.2 ABERTAS).** Não há chamador de produção na interface. Mas o gate legado (Etapa `NAO_CLASSIFICADA`) lê `CardAttachment` pela rota `move` (`hasAttachment`), e só a rota antiga escrevia nessa tabela. A rota nova anexa em `CardDocumentAttachment` mesmo em `NAO_CLASSIFICADA` (`canAttachProposal` decide pelo nome). Hoje, em funil 100% legado, a pessoa anexa o PDF pela interface e o gate continua pedindo PDF, o que descumpre R7.8. É um defeito pré-existente e independente da remoção; remover a rota antiga o mantém e o perpetua.
+**4. Auditoria da rota legada `app/api/cards/[id]/attachment/route.ts` (tarefas 7.13 e 3.2 ABERTAS).** **[RESOLVIDO em `cc15836` (7.13): a rota foi removida e a rota `move` passa `hasAttachment = hasProposalPdf`, calculado da versão atual do PDF em `CardDocumentAttachment` (`app/api/cards/[id]/move/route.ts:34,70`), ou seja, a opção A da pergunta (a) abaixo. Seguem abertos: a 3.2 (ver acima) e o destino da tabela `CardAttachment`, que continua no schema sem escritor.]** Não há chamador de produção na interface. Mas o gate legado (Etapa `NAO_CLASSIFICADA`) lê `CardAttachment` pela rota `move` (`hasAttachment`), e só a rota antiga escrevia nessa tabela. A rota nova anexa em `CardDocumentAttachment` mesmo em `NAO_CLASSIFICADA` (`canAttachProposal` decide pelo nome). Hoje, em funil 100% legado, a pessoa anexa o PDF pela interface e o gate continua pedindo PDF, o que descumpre R7.8. É um defeito pré-existente e independente da remoção; remover a rota antiga o mantém e o perpetua.
 
 **5. Perguntas de produto/arquitetura ABERTAS** (levar ao usuário uma por vez).
 - **(a) O PDF novo (`CardDocumentAttachment`) deve satisfazer o gate legado em Etapa `NAO_CLASSIFICADA`?**
@@ -512,7 +541,7 @@ Atualizado ao fim dos ajustes pós-etapa 3 (T1–T6) e das correções da revis�
 ## Etapa 7 — funil: Diagnóstico, PDF, janela do card (branch `etapa-7-funil-melhorias`)
 
 - Detalhes e decisões: `docs/PLANO-INTEGRACAO.md` seção 8.8. **Aplicar a migração `20261111000000_card_attachments`** (`npx prisma migrate deploy`) antes de usar o anexo.
-- Regra do Diagnóstico: `lib/validations.ts` (`evaluateDiagnosticGate`) + `app/api/cards/[id]/move/route.ts`. Anexo: `lib/card-attachment.ts` + `app/api/cards/[id]/attachment/route.ts` + `components/modals/CardAttachmentSection.tsx`.
+- Regra do Diagnóstico: `lib/validations.ts` (`evaluateDiagnosticGate`) + `app/api/cards/[id]/move/route.ts`. Anexo: `lib/card-attachment.ts` + `app/api/cards/[id]/attachment/route.ts` + `components/modals/CardAttachmentSection.tsx`. **[RESOLVIDO em `cc15836`: `attachment/route.ts` foi removida; o anexo usa `app/api/cards/[id]/attachment/[purpose]/route.ts` e `attachment/extract/route.ts`.]**
 - **Rodada 2:** regra de movimentação em `lib/funnel-gate.ts`; campos padrão em `lib/funnel-template.ts`. Para funis já existentes, use o botão "Aplicar campos padrão" na página do setor Negócios. A janela de movimentação consulta `PATCH /api/cards/[id]/move` com `dryRun`. Kanban horizontal em `components/kanban/KanbanColumn.tsx`. Detalhes: plano 8.8.1.
 - **Rodada 3:** etapas empilhadas na vertical (`KanbanColumn`/`KanbanBoard`); leitura do PDF da proposta por IA em `lib/proposal-extraction.ts` + `app/api/cards/[id]/attachment/extract/route.ts` + `getProposalAiDeps()` (`lib/leads/deps.ts`, modelo `gemini-3.8-flash` ou `GEMINI_MODEL`). Só sugere; nada grava sem a pessoa confirmar. Spec: `.kiro/specs/funil-negocios/`. Plano 8.8.2.
 - Não verificado: aparência no navegador (inclusive o funil empilhado com cards reais) e upload real contra o Postgres (testes usam Prisma simulado). Pendente: criação direta de card em fase posterior ao Diagnóstico não passa pela regra (decisão do dono).
