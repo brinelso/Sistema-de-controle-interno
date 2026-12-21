@@ -1,7 +1,6 @@
-# CI mínimo (Etapa 4, D6): instala, gera o Prisma Client, confere tipos, roda os testes OFFLINE e o build.
-#
-# Sem segredos e sem banco de dados: nenhuma variável de ambiente do projeto é definida aqui e os
-# testes de integração (que precisam de TEST_DATABASE_URL e RUN_DB_TESTS=1) NÃO rodam em CI.
+# CI em dois jobs. `verificar`: instala, gera o Prisma Client, confere tipos, roda os testes OFFLINE e o build (sem banco).
+# `integracao`: sobe um PostgreSQL descartável por execução (banco `scitec_ci_test`), aplica as migrações num banco vazio e roda `npm run test:int`;
+# falha se a preparação do banco falhar ou se a suíte for pulada. Sem segredos: as credenciais existem só no container do job.
 # Usa `pull_request` (nunca `pull_request_target`), permissão somente leitura e não guarda credenciais.
 #
 # ATENÇÃO: .github/ está no CODEOWNERS; este arquivo precisa de revisão do dono do repositório.
@@ -52,3 +51,67 @@ jobs:
 
       - name: Build de produção
         run: npm run build
+
+  # D5: suíte de integração contra um PostgreSQL descartável (um container novo por execução).
+  # As credenciais abaixo são do container temporário; não são da EJ nem de nenhum ambiente real.
+  integracao:
+    name: testes de integração (Postgres descartável)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/scitec_ci_test?schema=public
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: scitec_ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d scitec_ci_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Gerar o Prisma Client
+        run: npx prisma generate
+
+      - name: Aplicar migrações (banco vazio, sem seed)
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/scitec_ci_test?schema=public
+        run: npx prisma migrate deploy
+
+      - name: Testes de integração
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:int 2>&1 | tee test-int.log
+          # Sem pular a suíte: PULADOS, "skipped" em Test Files ou nenhum arquivo passando derrubam o job.
+          if grep -q '\[integração\] PULADOS' test-int.log; then
+            echo '::error::suíte de integração pulada'; exit 1
+          fi
+          resumo=$(sed 's/\x1b\[[0-9;]*m//g' test-int.log | grep -E '^ *Test Files' | tail -n 1)
+          if [ -z "$resumo" ]; then
+            echo '::error::resumo Test Files ausente'; exit 1
+          fi
+          if echo "$resumo" | grep -Eq 'skipped|failed'; then
+            echo "::error::resumo com skipped/failed: $resumo"; exit 1
+          fi
+          n=$(echo "$resumo" | sed -nE 's/.*Test Files +([0-9]+ failed \| )?([0-9]+) passed.*/\2/p')
+          if [ -z "$n" ] || [ "$n" -le 0 ]; then
+            echo "::error::nenhum arquivo de teste passou: $resumo"; exit 1
+          fi
