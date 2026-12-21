@@ -24,7 +24,7 @@ Resumo do que entrou na `main` do fork `brinelso/Sistema-de-controle-interno` de
 - Migrações com data fora da regra do `AGENTS.md` (`20261015` a `20261020`): não renomear sem confirmar que nenhum banco compartilhado as aplicou. Carimbo da `20261211201100` aguarda confirmação do dono.
 - Tabela `CardAttachment`: ainda no schema (`Card.attachment`), sem escritor desde a remoção da rota legada; decidir se sai (D7).
 - `isProposalPhaseName` ainda decide o anexo em etapas `NAO_CLASSIFICADA` (`lib/card-attachment.ts:44`, `components/modals/CardDetailModal.tsx:200`): tarefa 3.2 segue aberta.
-- Integração no CI (D5, branch `etapa-15-ci-integracao`): job `integracao` com PostgreSQL 16 descartável roda as migrações num banco vazio e `npm run test:int`; falha se a suíte for pulada. Integrar a D5 antes desta documentação. A primeira execução no GitHub confirma o funcionamento.
+- Integração no CI (D5, branch `etapa-15-ci-integracao`): job `integracao` com PostgreSQL 16 descartável roda as migrações num banco vazio e `npm run test:int`; falha se a suíte for pulada. Integrar a D5 antes desta documentação. Primeira execução no GitHub (PR #3, run 50876178427, 21/12/2026): os dois jobs passaram; 15 migrações aplicadas num banco vazio; 24 arquivos e 189 testes de integração aprovados, nenhum pulado; job de integração em 1 min 22 s (Vitest 41 s). Esses números são de uma execução e mudam quando entram testes novos.
 - Também abertos: funil com só GANHO classificado não gera Fechamento; papel DIREX inexistente; CSV sem BOM na Triagem quebra acentos; `ExecucaoError` desconhecido no Fechamento; nada implantado (migrações só em `scitec_test`).
 
 # Etapa 12 — Área de análise em /paineis (2026-12-14)
