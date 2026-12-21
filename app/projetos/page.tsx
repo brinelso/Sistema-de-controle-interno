@@ -8,6 +8,7 @@ import { Select } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { ProjectSummaryCard } from '@/components/execucao/ProjectSummaryCard';
 import { ExecutionDashboardSection } from '@/components/execucao/ExecutionDashboardSection';
+import { PlanQueueSection } from '@/components/execucao/PlanQueueSection';
 import { STATUS_GERAL_META, STATUS_GERAL_ORDER } from '@/components/execucao/StatusBadge';
 import type { ProjectSummaryDTO, StatusGeral } from '@/lib/execucao/types';
 
@@ -83,6 +84,8 @@ export default function ProjetosPage() {
         />
 
         <ExecutionDashboardSection />
+
+        <PlanQueueSection />
 
         {error ? (
           <ErrorState

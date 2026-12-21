@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, Plus, Save, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Pencil, Plus, Save, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useProfile } from '@/contexts/ProfileContext';
 import { canConfirmProjectPlan } from '@/lib/permissions';
@@ -14,6 +14,7 @@ type UnitOption = { code: string; name: string; type: string };
 type PlanUnit = { unitCode: string; order: number; plannedSize?: number; dueDate?: string; source?: 'MANUAL' | 'IA_SUGERIDO' };
 
 /** Datas do plano são `AAAA-MM-DD` puras: nunca passam por `Date`, então não há deslocamento de fuso. */
+const formatDateTime = (iso: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)).replace(',', '');
 const formatDay = (value: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}` : value);
 
 interface ProjectPlanEditorProps {
@@ -57,6 +58,8 @@ function ProjectPlanEditorContent({ cardId, readOnly = false, suggestions = [], 
   // Referência da extração de onde vieram as unidades aplicadas nesta sessão (só é enviada se houver unidade IA_SUGERIDO).
   const [appliedRef, setAppliedRef] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
+  // Diretoria liberou os campos de um plano confirmado; ao salvar, o servidor volta o plano a Rascunho.
+  const [reopening, setReopening] = useState(false);
   useEffect(() => setSuggestionsApplied(false), [suggestions]);
 
   const load = useCallback(async () => {
@@ -89,7 +92,11 @@ function ProjectPlanEditorContent({ cardId, readOnly = false, suggestions = [], 
   useEffect(() => { void load(); }, [load]);
 
   const unitName = useCallback((code: string) => units.find((unit) => unit.code === code)?.name ?? code, [units]);
-  const editable = !readOnly && director && !confirmed;
+  const editable = !readOnly && director && (!confirmed || reopening);
+  const lastConfirmation = useMemo(() => {
+    const confirmations = (commercial.data?.events ?? []).filter((event) => event.type === 'PLAN_CONFIRMED');
+    return confirmations.length ? confirmations.reduce((a, b) => (new Date(b.occurredAt) > new Date(a.occurredAt) ? b : a)) : null;
+  }, [commercial.data]);
   const repeated = useMemo(() => {
     const seen = new Set<string>();
     const dup = new Set<string>();
@@ -137,6 +144,7 @@ function ProjectPlanEditorContent({ cardId, readOnly = false, suggestions = [], 
         return;
       }
       setConfirmed(Boolean(body.confirmed));
+      setReopening(false);
       setExists(true);
       if (body.confirmed) setDraftWithUnits(false);
       // O servidor gravou como MANUAL as unidades cuja origem não pôde comprovar: o selo some e a pessoa é avisada.
@@ -180,6 +188,8 @@ function ProjectPlanEditorContent({ cardId, readOnly = false, suggestions = [], 
         <span className={`rounded-full px-2 py-1 text-[11px] ${confirmed ? 'bg-success-subtle text-success-soft' : 'bg-surface-muted text-fg-muted'}`}>{statusLabel}</span>
       </div>
       {reopenedDraft && <p className="rounded-control border border-warning/40 bg-warning-subtle px-3 py-2 text-xs text-warning-soft">Este plano voltou a rascunho depois da reabertura do Card. Revise as unidades e os prazos e confirme de novo.</p>}
+      {confirmed && lastConfirmation && <p className="text-xs text-fg-muted">Confirmado por <span className="text-fg">{lastConfirmation.actorName}</span> em <span className="text-fg">{formatDateTime(lastConfirmation.occurredAt)}</span></p>}
+      {reopening && <p role="status" className="rounded-control border border-warning/40 bg-warning-subtle px-3 py-2 text-xs text-warning-soft">Salvar volta o plano a Rascunho e exige nova confirmação.</p>}
       {!exists && !editable && <p className="text-xs text-fg-muted">O plano ainda não foi iniciado.</p>}
       {editable
         ? <label className="block text-xs text-fg-muted">Prazo geral<DateInput value={generalDueDate} onChange={(event) => setGeneralDueDate(event.target.value)} disabled={saving} className="mt-1" /></label>
@@ -237,6 +247,7 @@ function ProjectPlanEditorContent({ cardId, readOnly = false, suggestions = [], 
         <Button size="sm" variant="secondary" icon={Save} loading={saving} onClick={() => void save(false)}>Salvar rascunho</Button>
         <Button size="sm" icon={Check} loading={saving} onClick={() => void save(true)}>Confirmar plano</Button>
       </div>}
+      {director && !readOnly && confirmed && !reopening && <div><Button size="sm" variant="secondary" icon={Pencil} onClick={() => setReopening(true)}>Editar plano</Button></div>}
       {!director && !confirmed && <p className="text-xs text-fg-muted">A Diretoria de Projetos confirma o plano. Você pode consultar as unidades e os prazos.</p>}
     </section>
   );

@@ -649,3 +649,8 @@ export function canViewProjectPlan(p: Person | null | undefined, unitCode: strin
 export function canViewCardCommercialDetail(p: Person | null | undefined, unitCode: string): boolean {
   return canViewProjectPlan(p, unitCode);
 }
+
+/** Lista de Cards aguardando plano (D1, decisão 03): Diretoria de Projetos edita; Presidência só lê. */
+export function canViewPlanQueue(p: Person | null | undefined): boolean {
+  return isActive(p) && !orgDown(p) && (canConfirmProjectPlan(p) || isGlobal(p));
+}
