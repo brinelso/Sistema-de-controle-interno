@@ -5,6 +5,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 vi.mock('next/link', () => ({ default: ({ children, ...p }: any) => <a {...p}>{children}</a> }));
 vi.mock('@/components/navigation/SciTecNavbar', () => ({ SciTecNavbar: () => null }));
+// A seção Cards aguardando plano (D1) lê o perfil; sem perfil ela não renderiza.
+vi.mock('@/contexts/ProfileContext', () => ({ useProfile: () => ({ currentProfile: null }) }));
 
 import ProjetosPage from '@/app/projetos/page';
 
