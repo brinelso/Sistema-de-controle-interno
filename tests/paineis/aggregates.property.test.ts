@@ -27,6 +27,8 @@ import {
   type ProjetoRow,
   type ProjetoStageRow,
 } from '@/lib/paineis/projetos-aggregate';
+import { isOpenProposal, openProposalsWhere } from '@/lib/commercial/open-proposals';
+import { evalWhere } from '../dashboards/support/where-eval';
 import type { NegociosFilters, Prazo, ProjetosFilters } from '@/lib/paineis/params';
 
 const NOW = new Date('2026-06-15T15:00:00.000Z');
@@ -51,7 +53,7 @@ const arbNegociosRows: fc.Arbitrary<NegociosRows> = fc
     cardCount: fc.integer({ min: 0, max: 25 }),
   })
   .chain(({ phaseTypes, cardCount }) => {
-    const phases = phaseTypes.map((stageType, i) => ({ id: `ph${i}`, name: `Etapa ${i}`, stageType, order: i, pipeName: 'Funil' }));
+    const phases = phaseTypes.map((stageType, i) => ({ id: `ph${i}`, name: `Etapa ${i}`, stageType, isFinal: i % 3 === 1, order: i, pipeName: 'Funil' }));
     const arbCard = fc.record({
       phase: fc.integer({ min: 0, max: phases.length - 1 }),
       assignee: fc.constantFrom<string | null>(null, 'u1', 'u2'),
@@ -295,4 +297,43 @@ afterAll(() => {
   expect(seen.negociosComDados).toBeGreaterThan(5);
   expect(seen.projetosComEtapas).toBeGreaterThan(5);
   expect(seen.projetosComEntregas).toBeGreaterThan(0);
+});
+
+// Feature: propostas-em-aberto, Regra P: `where` do banco e predicado em memória concordam
+describe('regra P: openProposalsWhere × isOpenProposal', () => {
+  it('mesmo resultado em Cards e etapas aleatórios (offline)', () => {
+    const arbCard = fc.record({
+      cancelled: fc.boolean(),
+      stageType: fc.constantFrom(...STAGE_TYPES),
+      isFinal: fc.boolean(),
+    });
+    fc.assert(
+      fc.property(fc.array(arbCard, { maxLength: 30 }), (items) => {
+        const where = openProposalsWhere();
+        const viaWhere = items.filter((c) =>
+          evalWhere(where, {
+            cancelledAt: c.cancelled ? NOW : null,
+            phase: { stageType: c.stageType, isFinal: c.isFinal, pipe: { unit: { code: where.phase && (where.phase as any).pipe.unit.code } } },
+          }),
+        ).length;
+        const viaMemory = items.filter((c) =>
+          isOpenProposal({ cancelledAt: c.cancelled ? NOW : null }, { stageType: c.stageType, isFinal: c.isFinal }),
+        ).length;
+        expect(viaMemory).toBe(viaWhere);
+      }),
+      RUNS,
+    );
+  });
+
+  it('o total do painel Negócios sem filtros é o número de Cards abertos da regra P', () => {
+    fc.assert(
+      fc.property(arbNegociosRows, (rows) => {
+        const win = analysisWindow({ periodo: 'custom', de: addDays(TODAY, -10), ate: TODAY }, NOW);
+        const byPhase = new Map(rows.phases.map((p) => [p.id, p]));
+        const expected = rows.cards.filter((c) => isOpenProposal(c, byPhase.get(c.phaseId)!)).length;
+        expect(buildNegociosAnalysis(rows, { agrupar: 'semana' }, win).totals.propostasAbertas).toBe(expected);
+      }),
+      RUNS,
+    );
+  });
 });

@@ -23,7 +23,7 @@ export async function loadNegociosRows(
   const [phases, cards, leads] = await Promise.all([
     db.phase.findMany({
       where: inUnit,
-      select: { id: true, name: true, order: true, stageType: true, pipe: { select: { name: true } } },
+      select: { id: true, name: true, order: true, stageType: true, isFinal: true, pipe: { select: { name: true } } },
     }),
     db.card.findMany({
       where: { phase: inUnit },
@@ -55,6 +55,7 @@ export async function loadNegociosRows(
       id: p.id,
       name: p.name,
       stageType: p.stageType,
+      isFinal: p.isFinal,
       order: p.order,
       pipeName: p.pipe.name,
     })),

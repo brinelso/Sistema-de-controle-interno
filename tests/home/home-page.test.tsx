@@ -80,7 +80,7 @@ describe('Home', () => {
     render(<HomeOverview periodo="30d" />);
     await screen.findByText('Cards ativos');
     expect(screen.getByText('Nenhuma reunião marcada para os próximos 14 dias.')).toBeTruthy();
-    expect(screen.getByText('Nenhuma proposta pendente.')).toBeTruthy();
+    expect(screen.getByText('Nenhum Card em etapa de proposta.')).toBeTruthy();
     expect(screen.getByText('Nenhuma tarefa atrasada.')).toBeTruthy();
     expect(screen.queryByText('Ganhos comerciais')).toBeNull();
     expect(screen.queryByText('Propostas em aberto')).toBeNull();
@@ -98,7 +98,9 @@ describe('Home', () => {
     expect(screen.queryByText(/faturamento recebido|pagamento recebido/i)).toBeNull();
 
     expect(within(section('Próximas reuniões')).getByRole('link', { name: /Clínica Alfa/ }).getAttribute('href')).toBe('/pipe?openCard=c1');
-    expect(within(section('Propostas pendentes')).getByRole('link', { name: /Escola Beta/ }).getAttribute('href')).toBe('/pipe?openCard=c2');
+    expect(screen.queryByText(['Propostas', 'pendentes'].join(' '))).toBeNull();
+    expect(screen.getByText('Até 5 Cards dos funis que você pode acessar, por ordem de criação')).toBeTruthy();
+    expect(within(section('Cards em etapa de proposta')).getByRole('link', { name: /Escola Beta/ }).getAttribute('href')).toBe('/pipe?openCard=c2');
     expect(within(section('Minhas tarefas atrasadas')).getByRole('link', { name: /Enviar contrato/ }).getAttribute('href')).toBe('/tasks');
     expect(within(section('Projetos que precisam de atenção')).getByRole('link', { name: /Site Gama/ }).getAttribute('href')).toBe('/projetos/p1');
     expect(screen.getByText('Etapa atrasada')).toBeTruthy();

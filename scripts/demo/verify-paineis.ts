@@ -57,6 +57,7 @@ interface CardFact {
   id: string;
   phaseId: string;
   st: string;
+  fin: boolean;
   resp: string | null;
   cancelled: boolean;
   created: string;
@@ -83,7 +84,7 @@ interface NegFilters {
 async function loadNegocios(db: PrismaClient) {
   const lostPhases = `(SELECT x.id FROM "Phase" x JOIN "Pipe" y ON y.id = x."pipeId" JOIN "Unit" z ON z.id = y."unitId" WHERE z.code = 'NEGOCIOS' AND x."stageType" = 'PERDIDO')`;
   const cards = await db.$queryRawUnsafe<CardFact[]>(
-    `SELECT c.id, c."phaseId" AS "phaseId", ph."stageType"::text AS st, c."assigneeId" AS resp, (c."cancelledAt" IS NOT NULL) AS cancelled,
+    `SELECT c.id, c."phaseId" AS "phaseId", ph."stageType"::text AS st, ph."isFinal" AS fin, c."assigneeId" AS resp, (c."cancelledAt" IS NOT NULL) AS cancelled,
        ${DAY('c."createdAt"')} AS created,
        (SELECT co.fonte::text FROM "ProspectLead" l JOIN "Company" co ON co.id = l."companyId" WHERE l."pipeCardId" = c.id LIMIT 1) AS origin,
        ${DAY(`(SELECT min(e."occurredAt") FROM "CommercialEvent" e WHERE e."cardId" = c.id AND e.type = 'CLOSED_WON')`)} AS "wonDay",
@@ -220,7 +221,7 @@ export async function verifyPaineis(db: PrismaClient, banner: (s: string) => voi
         check(`${s}: ${ser} soma da série = total`, series.reduce((a, b) => a + b, 0), dto.groupedSeries.totals[ser]);
       }
       const open = neg.cards.filter((c) => !c.cancelled && okCard(c, f));
-      check(`${s}: propostas em aberto`, ind('propostasAbertas').value, open.filter((c) => c.st === 'RP').length);
+      check(`${s}: propostas em aberto`, ind('propostasAbertas').value, open.filter((c) => c.st === 'RP' && !c.fin).length);
       check(`${s}: pipeline por etapa (contagens)`, dto.pipelineByPhase.phases.map((ph) => ph.count), neg.phases.map((ph) => open.filter((c) => c.phaseId === ph.id).length));
       const leads = neg.leads.filter((l) => inR(l.created, range) && (f.resp === undefined || l.resp === f.resp) && (f.origem === undefined || (l.origin ?? SEM) === f.origem));
       const tally = (keyOf: (l: LeadFact) => string) => {

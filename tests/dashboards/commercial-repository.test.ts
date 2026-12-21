@@ -16,9 +16,11 @@ const d = (iso: string) => new Date(iso);
 const NOW = d('2026-09-29T15:00:00.000Z');
 const SALES = COMMERCIAL_CONFIG.salesUnitCode;
 
-const PHASES: Record<string, { stageType: string; unit: string }> = {
+const PHASES: Record<string, { stageType: string; unit: string; isFinal?: boolean }> = {
   rd: { stageType: 'RD', unit: SALES },
   rp: { stageType: 'RP', unit: SALES },
+  rpFinal: { stageType: 'RP', unit: SALES, isFinal: true },
+  outraRp: { stageType: 'RP', unit: 'GENTE' },
   ganho: { stageType: 'GANHO', unit: SALES },
   perdido: { stageType: 'PERDIDO', unit: SALES },
   outraGanho: { stageType: 'GANHO', unit: 'GENTE' },
@@ -30,7 +32,7 @@ function makeDb(cards: C[], events: E[]) {
   const calls: { model: string; method: string; args: unknown }[] = [];
   const cardRec = (c: C) => {
     const ph = PHASES[c.phaseId];
-    return { cancelledAt: c.cancelledAt ?? null, phase: { stageType: ph.stageType, pipe: { unit: { code: ph.unit } } } };
+    return { cancelledAt: c.cancelledAt ?? null, phase: { stageType: ph.stageType, isFinal: ph.isFinal ?? false, pipe: { unit: { code: ph.unit } } } };
   };
   const eventRec = (e: E) => ({ cardId: e.cardId, type: e.type, occurredAt: d(e.at), toPhaseId: e.to ?? null, card: cardRec(cards.find((c) => c.id === e.cardId)!) });
   const db: any = {
@@ -113,6 +115,27 @@ describe('commercial-repository: semântica dos indicadores', () => {
     expect(metrics).toMatchObject({ wins: 0, lost: 0, reopened: 0, cancelled: 0, proposalsCompleted: 0 });
     // "Em aberto agora" é foto atual da etapa, não depende de evento.
     expect(metrics.proposalsOpenNow).toBe(1);
+  });
+
+  it('Propostas em aberto (regra P): RP cancelado, RP final e outra unidade não contam', async () => {
+    const cards: C[] = [
+      { id: 'a', phaseId: 'rp' },
+      { id: 'b', phaseId: 'rp', cancelledAt: d('2026-09-12T12:00:00Z') },
+      { id: 'c', phaseId: 'rpFinal' },
+      { id: 'd', phaseId: 'outraRp' },
+      { id: 'e', phaseId: 'rd' },
+    ];
+    expect((await run(cards, [])).metrics.proposalsOpenNow).toBe(1);
+  });
+
+  it('Propostas em aberto não dependem do período e o where da contagem não leva datas', async () => {
+    const cards: C[] = [{ id: 'a', phaseId: 'rp' }, { id: 'b', phaseId: 'rp' }];
+    const r7 = await run(cards, [], '7d');
+    const rAll = await run(cards, [], 'tudo');
+    expect(r7.metrics.proposalsOpenNow).toBe(2);
+    expect(rAll.metrics.proposalsOpenNow).toBe(2);
+    const count = r7.calls.find((c) => c.model === 'card' && c.method === 'count')!;
+    expect(JSON.stringify(count.args)).not.toMatch(/20\d\d-|gte|lte|createdAt|occurredAt/);
   });
 
   it('perdidos: só Card em PERDIDO agora, pelo evento de perda mais recente', async () => {

@@ -48,7 +48,6 @@ export async function buildGeralPanel(input: GeralInput): Promise<GeralDTO> {
     const phases = await repo.phases(units);
     const open = phases.filter(isOpenPhase);
     const proposalPhases = open.filter((p) => effectiveKind(p) === 'proposta');
-    const phaseName = new Map(phases.map((p) => [p.id, p.name]));
     const [cards, meetings] = await Promise.all([
       repo.cards(proposalPhases.map((p) => p.id), HOME_LIST_LIMIT),
       repo.meetings(units, now, upcomingWindowEnd(now), HOME_LIST_LIMIT * 4),
@@ -57,7 +56,7 @@ export async function buildGeralPanel(input: GeralInput): Promise<GeralDTO> {
       ...cards.slice(0, HOME_LIST_LIMIT).map((c): AttentionItemDTO => ({
         kind: 'PROPOSTA_PENDENTE',
         title: c.title,
-        detail: phaseName.get(c.phaseId) ?? undefined,
+        detail: 'Card em etapa de proposta',
         href: homeLinks.card(c.id),
       })),
       ...selectUpcomingMeetings(meetings, now)

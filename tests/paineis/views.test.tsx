@@ -181,6 +181,19 @@ describe('Visão Negócios', () => {
     fireEvent.click(within(group).getByRole('button', { name: 'Limpar filtros' }));
     expect(nav.replace.mock.calls[1][0]).toBe('/paineis/negocios?periodo=7d&agrupar=mes');
   });
+  it('indicador "Propostas em aberto": "Situação atual" sempre; "Com filtros aplicados" só com filtro de resp, etapa ou origem', async () => {
+    const view = render(<PainelNegociosPage />);
+    await screen.findByRole('group', { name: 'Propostas, ganhos e perdas' });
+    expect(within(kpi('propostasAbertas')).getByText('Situação atual')).toBeTruthy();
+    expect(screen.queryByText('Com filtros aplicados')).toBeNull();
+    view.unmount();
+    bodies['/api/paineis/negocios'] = () => json(200, { ...NEGOCIOS, appliedFilters: ['resp'] });
+    render(<PainelNegociosPage />);
+    await screen.findByRole('group', { name: 'Propostas, ganhos e perdas' });
+    expect(within(kpi('propostasAbertas')).getByText('Situação atual')).toBeTruthy();
+    expect(screen.getAllByText('Com filtros aplicados')).toHaveLength(1);
+    expect(screen.getByTestId('open-proposals-filtered').textContent).toContain('Propostas em aberto');
+  });
   it('sem filtro ativo não há botão "Limpar filtros"', async () => {
     render(<PainelNegociosPage />);
     await screen.findByText('Nenhum filtro ativo.');

@@ -20,10 +20,10 @@ const at = (day: string, hour = 12) => new Date(`${day}T${String(hour).padStart(
 const W28 = analysisWindow({ periodo: 'custom', de: '2026-05-19', ate: '2026-06-15' }, NOW);
 
 const PHASES = [
-  { id: 'rd', name: 'Reunião marcada', stageType: 'RD', order: 1, pipeName: 'Funil' },
-  { id: 'rp', name: 'Proposta', stageType: 'RP', order: 2, pipeName: 'Funil' },
-  { id: 'ganho', name: 'Ganho', stageType: 'GANHO', order: 3, pipeName: 'Funil' },
-  { id: 'perdido', name: 'Perdido', stageType: 'PERDIDO', order: 4, pipeName: 'Funil' },
+  { id: 'rd', name: 'Reunião marcada', stageType: 'RD', order: 1, isFinal: false, pipeName: 'Funil' },
+  { id: 'rp', name: 'Proposta', stageType: 'RP', order: 2, isFinal: false, pipeName: 'Funil' },
+  { id: 'ganho', name: 'Ganho', stageType: 'GANHO', order: 3, isFinal: false, pipeName: 'Funil' },
+  { id: 'perdido', name: 'Perdido', stageType: 'PERDIDO', order: 4, isFinal: false, pipeName: 'Funil' },
 ];
 function card(id: string, over: Partial<NegociosCardRow> = {}): NegociosCardRow {
   return { id, title: `Card ${id}`, phaseId: 'rd', assigneeId: null, assigneeName: null, createdAt: at('2026-05-01'), cancelledAt: null, origin: null, ...over };
