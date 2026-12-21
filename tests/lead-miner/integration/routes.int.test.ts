@@ -92,9 +92,9 @@ describe.skipIf(!RUN_DB_TESTS)('lead-miner — rotas (Postgres)', () => {
     return c.id;
   }
 
-  async function newLead(companyId: string | null, status = 'RAW'): Promise<string> {
+  async function newLead(companyId: string | null, status = 'RAW', companyName = `${TAG} Lead`): Promise<string> {
     const l = await prisma.prospectLead.create({
-      data: { companyName: `${TAG} Lead`, actionPlan: 'Plano', status, companyId },
+      data: { companyName, actionPlan: 'Plano', status, companyId },
     });
     leadIds.push(l.id);
     return l.id;
@@ -451,6 +451,27 @@ describe.skipIf(!RUN_DB_TESTS)('lead-miner — rotas (Postgres)', () => {
       });
       return converted.body;
     }
+
+    it('duas conversões simultâneas do mesmo lead geram um único Card (200 + 400 com o mesmo cardId)', async () => {
+      const uniqueName = `${TAG} Concorrente ${Date.now()}`;
+      const leadId = await newLead(null, 'RAW', uniqueName);
+      const go = () => call(users.gerente, r.convert.POST, { method: 'POST', params: { id: leadId }, body: {} });
+      const [a, b] = await Promise.all([go(), go()]);
+      // Registra para limpeza antes de qualquer expect (inclusive se ambos falharem).
+      for (const x of [a, b]) if (x.body?.card?.id) cardIds.push(x.body.card.id);
+      const created = await prisma.card.findMany({ where: { title: `Projeto - ${uniqueName}` }, select: { id: true } });
+      cardIds.push(...created.map((c) => c.id));
+      const ok = [a, b].find((x) => x.status === 200);
+      const dup = [a, b].find((x) => x.status === 400);
+      expect(ok).toBeDefined();
+      expect(dup).toBeDefined();
+      expect(dup!.body.cardId).toBe(ok!.body.card.id);
+      // Conta os Cards ligados a ESSE lead, não só o Card retornado.
+      expect(created).toHaveLength(1);
+      expect(await prisma.cardActivity.count({ where: { metadata: { contains: leadId } } })).toBe(1);
+      const lead = await prisma.prospectLead.findUniqueOrThrow({ where: { id: leadId } });
+      expect(lead).toMatchObject({ status: 'CONVERTED_TO_PIPE', pipeCardId: ok!.body.card.id });
+    });
 
     it('lead com companyId (enviado pelo minerador): RAW → PENDING → card', async () => {
       const companyId = await newCompany();
