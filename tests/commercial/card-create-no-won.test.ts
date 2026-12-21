@@ -45,6 +45,7 @@ vi.mock('@/lib/prisma', () => {
     prospectLead: {
       findUnique: async () => ({ id: 'l1', companyName: 'Acme', status: 'RAW', assignedTo: 'u1', actionPlan: 'x', notes: null, segment: null, contactName: null, contactInfo: null }),
       update: async () => { world.writes.push('lead.update'); return {}; },
+      updateMany: async () => ({ count: 1 }),
     },
     pipe: {
       findFirst: async () => ({ id: 'pipe1', phases: world.phases.map((p) => ({ ...p, fields: p.fields ?? [] })) }),
@@ -59,6 +60,7 @@ vi.mock('@/lib/prisma', () => {
       findUnique: async () => ({ id: 'c1' }),
     },
   };
+  prisma.$transaction = async (fn: (tx: any) => Promise<unknown>) => fn(prisma);
   return { prisma };
 });
 vi.mock('@/lib/cards', () => ({

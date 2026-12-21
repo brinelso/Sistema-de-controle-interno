@@ -5,6 +5,7 @@ import { canEditLead, canEditUnit } from '@/lib/permissions';
 import { assertLeadAssigneeChange } from '@/lib/leads/guards';
 import { findSalesPipe } from '@/lib/units';
 import { withNegociosOrg } from '@/lib/leads/negocios-actor';
+import { COMMERCIAL_CONFIG } from '@/lib/commercial/config';
 
 export const POST = withAuth<{ id: string }>(async (request, { params, actor: base }) => {
   const actor = await withNegociosOrg(base);
@@ -19,7 +20,7 @@ export const POST = withAuth<{ id: string }>(async (request, { params, actor: ba
   const lead = await prisma.prospectLead.findUnique({ where: { id: params.id } });
   if (!lead) throw notFound('Lead não encontrado.');
   assert(canEditLead(actor, lead), 'Este lead pertence a outro responsável.');
-  assert(canEditUnit(actor, 'NEGOCIOS'), 'Apenas Negócios ou a Presidência pode converter leads.');
+  assert(canEditUnit(actor, COMMERCIAL_CONFIG.salesUnitCode), 'Apenas Negócios ou a Presidência pode converter leads.');
 
   if (lead.status === 'CONVERTED_TO_PIPE' && lead.pipeCardId) {
     throw new ApiError(400, 'Este lead já foi convertido em um card do funil.', { cardId: lead.pipeCardId });
@@ -32,11 +33,6 @@ export const POST = withAuth<{ id: string }>(async (request, { params, actor: ba
   const pipe = await findSalesPipe();
   if (!pipe || pipe.phases.length === 0) throw badRequest('Funil de vendas de Negócios não encontrado.');
   const firstPhase = pipe.phases[0];
-
-  const lastCard = await prisma.card.findFirst({
-    where: { phaseId: firstPhase.id },
-    orderBy: { order: 'desc' },
-  });
 
   const fComp = firstPhase.fields.find((f) => f.name === 'company_name');
   const fDate = firstPhase.fields.find((f) => f.name === 'meeting_date');
@@ -57,40 +53,59 @@ export const POST = withAuth<{ id: string }>(async (request, { params, actor: ba
     });
   }
 
-  const createdCard = await prisma.card.create({
-    data: {
-      title: `Projeto - ${lead.companyName}`,
-      description: `Lead importado da planilha. Plano: ${lead.actionPlan}${lead.notes ? ` | Obs: ${lead.notes}` : ''}`,
-      phaseId: firstPhase.id,
-      createdDirectlyInRp: firstPhase.stageType === 'RP',
-      assigneeId,
-      order: lastCard ? lastCard.order + 1 : 0,
-      values: { create: valueCreates },
-      activities: {
-        create: {
-          type: 'CARD_CREATED',
-          description: `Card criado na fase "${firstPhase.name}" através da conversão de lead na Planilha de Triagem SciTec.`,
-          userId: actor.id,
-          metadata: JSON.stringify({
-            source: 'LEAD_SHEET',
-            leadId: lead.id,
-            companyName: lead.companyName,
-            segment: lead.segment,
-          }),
+  // Trava por UPDATE condicional dentro da transação: no READ COMMITTED o concorrente espera o commit
+  // da linha e reavalia o WHERE (count 0). Falha em qualquer passo reverte trava, Card e lead juntos.
+  const { createdCard, updatedLead } = await prisma.$transaction(async (tx) => {
+    const lock = await tx.prospectLead.updateMany({
+      where: { id: params.id, status: { not: 'CONVERTED_TO_PIPE' } },
+      data: { status: 'CONVERTED_TO_PIPE', assignedTo: assigneeId },
+    });
+    if (lock.count === 0) {
+      const current = await tx.prospectLead.findUnique({ where: { id: params.id } });
+      throw new ApiError(400, 'Este lead já foi convertido em um card do funil.', { cardId: current?.pipeCardId ?? null });
+    }
+
+    const lastCard = await tx.card.findFirst({
+      where: { phaseId: firstPhase.id },
+      orderBy: { order: 'desc' },
+    });
+
+    const createdCard = await tx.card.create({
+      data: {
+        title: `Projeto - ${lead.companyName}`,
+        description: `Lead importado da planilha. Plano: ${lead.actionPlan}${lead.notes ? ` | Obs: ${lead.notes}` : ''}`,
+        phaseId: firstPhase.id,
+        createdDirectlyInRp: firstPhase.stageType === 'RP',
+        assigneeId,
+        order: lastCard ? lastCard.order + 1 : 0,
+        values: { create: valueCreates },
+        activities: {
+          create: {
+            type: 'CARD_CREATED',
+            description: `Card criado na fase "${firstPhase.name}" através da conversão de lead na Planilha de Triagem SciTec.`,
+            userId: actor.id,
+            metadata: JSON.stringify({
+              source: 'LEAD_SHEET',
+              leadId: lead.id,
+              companyName: lead.companyName,
+              segment: lead.segment,
+            }),
+          },
         },
       },
-    },
-    include: {
-      phase: true,
-      assignee: true,
-      values: { include: { field: true } },
-      activities: true,
-    },
-  });
+      include: {
+        phase: true,
+        assignee: true,
+        values: { include: { field: true } },
+        activities: true,
+      },
+    });
 
-  const updatedLead = await prisma.prospectLead.update({
-    where: { id: params.id },
-    data: { status: 'CONVERTED_TO_PIPE', pipeCardId: createdCard.id, assignedTo: assigneeId },
+    const updatedLead = await tx.prospectLead.update({
+      where: { id: params.id },
+      data: { status: 'CONVERTED_TO_PIPE', pipeCardId: createdCard.id, assignedTo: assigneeId },
+    });
+    return { createdCard, updatedLead };
   });
 
   return NextResponse.json({
