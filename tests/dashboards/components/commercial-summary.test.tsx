@@ -19,12 +19,14 @@ describe('CommercialSummary', () => {
       [/^Cancelamentos comerciais no período/, '1'],
       [/^Perdidos no período/, '4'],
       [/^Propostas concluídas no período/, '5'],
-      [/^Propostas em aberto agora/, '1.234'],
+      [/^Propostas em aberto/, '1.234'],
     ];
     for (const [label, value] of pairs) {
       const term = screen.getByText(label);
       expect(term.closest('div')!.textContent).toContain(value);
     }
+    expect(screen.getByText(/^Propostas em aberto/).closest('div')!.textContent).toContain('Situação atual');
+    expect(screen.queryByText(/em aberto agora/)).toBeNull();
     expect(screen.getByText(/não é faturamento recebido nem projeto concluído/)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/R\$/);
   });

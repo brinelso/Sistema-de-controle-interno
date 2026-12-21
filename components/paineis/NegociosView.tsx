@@ -113,6 +113,11 @@ export function NegociosView({ data, query }: { data: NegociosDTO; query: PanelQ
       </section>
       <div className="space-y-3">
         <IndicatorGrid indicators={data.indicators.map(({ note: _note, ...i }) => i)} />
+        {data.appliedFilters.length > 0 ? (
+          <p className="text-xs text-fg-muted" data-testid="open-proposals-filtered">
+            Propostas em aberto: <span>Com filtros aplicados</span>
+          </p>
+        ) : null}
         {previous ? (
           <p className="text-xs text-fg-muted" data-testid="compare-ranges">
             Comparando {periodLabel} com o período anterior, {formatDayKey(previous.de)} a {formatDayKey(previous.ate)}.

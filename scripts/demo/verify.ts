@@ -97,12 +97,12 @@ async function main() {
       // ── Home ──
       check(`${p} Home: cards ativos`, home.activeCards, await num(db, `SELECT count(*) n ${cardJoin} WHERE ${uc} AND c."cancelledAt" IS NULL AND NOT ph."isFinal" AND ph."stageType" NOT IN ('GANHO','PERDIDO')`, ...up));
       const proposalsVisible = await num(db, `SELECT count(*) n ${cardJoin} WHERE ${uc} AND c."cancelledAt" IS NULL AND NOT ph."isFinal" AND ph."stageType" = 'RP'`, ...up);
-      check(`${p} Home: lista de propostas em aberto (máx. ${HOME_LIMIT})`, home.pendingProposals.length, Math.min(HOME_LIMIT, proposalsVisible));
+      check(`${p} Home: lista Cards em etapa de proposta (máx. ${HOME_LIMIT})`, home.pendingProposals.length, Math.min(HOME_LIMIT, proposalsVisible));
       const seesNegocios = units.includes(ALL) || units.includes('NEGOCIOS');
       const negocios = `FROM "CommercialEvent" e JOIN "Card" c ON c.id = e."cardId" JOIN "Phase" ph ON ph.id = c."phaseId" JOIN "Pipe" pi ON pi.id = ph."pipeId" JOIN "Unit" u ON u.id = pi."unitId" WHERE u.code = 'NEGOCIOS'`;
       const winsSql = await num(db, `SELECT count(*) n FROM (SELECT e."cardId", min(e."occurredAt") t ${negocios} AND e.type = 'CLOSED_WON' AND c."cancelledAt" IS NULL AND ph."stageType" = 'GANHO' GROUP BY 1) f WHERE f.t >= ${FROM_30D} AND f.t <= ${NOW_UTC}`);
       const lostSql = await num(db, `SELECT count(*) n FROM (SELECT e."cardId", max(e."occurredAt") t ${negocios} AND e.type = 'LOST' AND ph."stageType" = 'PERDIDO' GROUP BY 1) f WHERE f.t >= ${FROM_30D} AND f.t <= ${NOW_UTC}`);
-      const proposalsOpenSql = await num(db, `SELECT count(*) n ${cardJoin} WHERE u.code = 'NEGOCIOS' AND ph."stageType" = 'RP'`);
+      const proposalsOpenSql = await num(db, `SELECT count(*) n ${cardJoin} WHERE u.code = 'NEGOCIOS' AND ph."stageType" = 'RP' AND NOT ph."isFinal" AND c."cancelledAt" IS NULL`);
       const proposalsDoneSql = await num(db, `SELECT count(*) n FROM (SELECT e."cardId", min(e."occurredAt") t ${negocios} AND e.type = 'RP_CONCLUDED' AND (e."toPhaseId" IS NULL OR e."toPhaseId" NOT IN (SELECT x.id FROM "Phase" x JOIN "Pipe" y ON y.id = x."pipeId" JOIN "Unit" z ON z.id = y."unitId" WHERE z.code = 'NEGOCIOS' AND x."stageType" = 'PERDIDO')) GROUP BY 1) f WHERE f.t >= ${FROM_30D} AND f.t <= ${NOW_UTC}`);
       check(`${p} Home: propostas em aberto (Negócios)`, home.commercial?.proposalsOpen ?? null, seesNegocios ? proposalsOpenSql : null);
       check(`${p} Home: propostas concluídas 30d`, home.commercial?.proposalsConcluded ?? null, seesNegocios ? proposalsDoneSql : null);

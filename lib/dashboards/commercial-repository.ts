@@ -8,6 +8,7 @@
 import 'server-only';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { COMMERCIAL_CONFIG } from '@/lib/commercial/config';
+import { openProposalsWhere } from '@/lib/commercial/open-proposals';
 import type { CommercialAggregateRows } from './commercial-metrics';
 
 /** Só o necessário do cliente Prisma; facilita o duplo em memória dos testes. */
@@ -55,7 +56,7 @@ export async function loadCommercialAggregates(
       _count: { _all: true },
     }),
     // Foto atual, sem período.
-    db.card.count({ where: { phase: { ...inUnit, stageType: 'RP' } } }),
+    db.card.count({ where: openProposalsWhere(unitCode) }),
   ]);
 
   return {

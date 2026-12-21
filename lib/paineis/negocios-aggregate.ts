@@ -21,6 +21,7 @@ import {
   type CommercialLossRow,
   type CommercialProposalRow,
 } from '@/lib/dashboards/commercial-metrics';
+import { isOpenProposal } from '@/lib/commercial/open-proposals';
 import { inWindow, toPeriodWindow, type DayRange } from '@/lib/dashboards/period';
 import { buildBuckets, bucketIndexOfInstant, type TimeBucket } from './buckets';
 import type { Agrupar, NegociosFilters, Serie } from './params';
@@ -42,6 +43,7 @@ export interface NegociosPhaseRow {
   id: string;
   name: string;
   stageType: string;
+  isFinal: boolean;
   order: number;
   pipeName: string;
 }
@@ -299,7 +301,10 @@ export function conversion(rows: NegociosRows, f: NegociosFilters, range: DayRan
 
 export function commercialTotals(rows: NegociosRows, f: NegociosFilters, range: DayRange): NegociosTotals {
   const phases = phaseMap(rows);
-  const open = pipelineCards(rows, f).filter((c) => phases.get(c.phaseId)?.stageType === 'RP').length;
+  const open = pipelineCards(rows, f).filter((c) => {
+    const phase = phases.get(c.phaseId);
+    return phase !== undefined && isOpenProposal(c, phase);
+  }).length;
   return {
     propostas: seriesItems(rows, 'propostas', f, range).length,
     ganhos: seriesItems(rows, 'ganhos', f, range).length,

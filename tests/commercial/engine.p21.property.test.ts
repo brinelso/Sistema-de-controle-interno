@@ -26,7 +26,7 @@ interface MemEvent { cardId: string; type: CommercialEventType; at: Date; to: st
 
 /** Cliente Prisma em memória que avalia os `where` do repositório real (mesmo avaliador de `commercial-repository.test.ts`). */
 function memoryDb(cards: MemCard[], events: MemEvent[]) {
-  const cardRec = (card: MemCard) => ({ cancelledAt: card.cancelledAt, phase: { stageType: PHASES[card.phaseId].stageType, pipe: { unit: { code: SALES } } } });
+  const cardRec = (card: MemCard) => ({ cancelledAt: card.cancelledAt, phase: { stageType: PHASES[card.phaseId].stageType, isFinal: false, pipe: { unit: { code: SALES } } } });
   const eventRec = (event: MemEvent) => ({ cardId: event.cardId, type: event.type, occurredAt: event.at, toPhaseId: event.to, card: cardRec(cards.find((card) => card.id === event.cardId)!) });
   return {
     phase: { findMany: async (args: any) => Object.entries(PHASES).map(([id, phase]) => ({ id, stageType: phase.stageType, pipe: { unit: { code: SALES } } })).filter((phase) => evalWhere(args.where, phase)).map((phase) => ({ id: phase.id })) },

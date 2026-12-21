@@ -99,9 +99,13 @@ export function HomeOverview({ periodo }: { periodo: Periodo | null }) {
           )}
         </ActionSection>
 
-        <ActionSection title="Propostas pendentes" icon={FileText} scope={CURRENT}>
+        <ActionSection
+          title="Cards em etapa de proposta"
+          icon={FileText}
+          scope="Até 5 Cards dos funis que você pode acessar, por ordem de criação"
+        >
           {data.pendingProposals.length === 0 ? (
-            <EmptyState title="Nenhuma proposta pendente." />
+            <EmptyState title="Nenhum Card em etapa de proposta." />
           ) : (
             <ItemList>
               {data.pendingProposals.map((p) => (

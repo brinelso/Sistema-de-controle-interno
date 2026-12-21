@@ -45,7 +45,10 @@ export function CommercialSummary({
     { label: 'Perdidos no período', value: metrics.lost, icon: XCircle },
     { label: 'Propostas concluídas no período', value: metrics.proposalsCompleted, icon: FileCheck2 },
   ];
-  const items = [...inPeriod, { label: 'Propostas em aberto agora', value: metrics.proposalsOpenNow, icon: FileClock }];
+  const items: { label: string; value: number; icon: typeof FileClock; current?: boolean }[] = [
+    ...inPeriod,
+    { label: 'Propostas em aberto', value: metrics.proposalsOpenNow, icon: FileClock, current: true },
+  ];
   const empty = items.every((item) => item.value === 0);
   return (
     <DashboardSection title="Funil comercial" icon={Briefcase} description="Indicadores de vendas no período selecionado">
@@ -53,13 +56,14 @@ export function CommercialSummary({
         <SectionEmpty>Nenhum evento comercial no período e nenhuma proposta em aberto</SectionEmpty>
       ) : (
         <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {items.map(({ label, value, icon: Icon }) => (
+          {items.map(({ label, value, icon: Icon, current }) => (
             <div key={label} className="rounded-control border border-border bg-surface-sunken/40 p-4">
               <dt className="flex items-center gap-2 text-xs text-fg-muted">
                 <Icon className="h-4 w-4 text-primary" aria-hidden="true" />
                 {label}
               </dt>
               <dd className="mt-2 text-2xl font-semibold tabular-nums text-fg">{formatInt(value)}</dd>
+              {current ? <p className="mt-1 text-xs text-fg-muted">Situação atual</p> : null}
             </div>
           ))}
         </dl>
