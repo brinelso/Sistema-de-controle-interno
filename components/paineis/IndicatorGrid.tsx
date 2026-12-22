@@ -19,7 +19,7 @@ import { formatInt } from '@/lib/dashboards/format';
 import { variation } from '@/lib/paineis/variation';
 import { SCOPE_LABEL, type IndicatorDTO, type PanelPeriodDTO } from '@/lib/paineis/types';
 import { cn } from '@/lib/ui/format';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { periodText } from './shared';
 type Tone = 'default' | 'danger' | 'warning' | 'success' | 'info' | 'primary';
 /** Faixa lateral e chip do ícone por tom (só tokens; o tom `default` é neutro). */
@@ -82,12 +82,12 @@ export function IndicatorGrid({ indicators, tone, period }: { indicators: Indica
             <li key={i.key} data-indicator={i.key}>
               <Card className="relative flex h-full flex-col overflow-hidden pl-1">
                 <span aria-hidden="true" className={cn('absolute inset-y-0 left-0 w-1', RAIL[t])} />
-                <CardHeader className="flex-row items-start justify-between gap-2 pb-0 pl-4">
+                <div className="flex flex-row items-start justify-between gap-2 p-4 pb-0 pl-4">
                   <p className="min-w-0 text-[11px] font-semibold uppercase tracking-wide text-fg-muted">{i.label}</p>
                   <span aria-hidden="true" className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-control', CHIP[t])}>
                     <Icon className="h-4 w-4" />
                   </span>
-                </CardHeader>
+                </div>
                 <CardContent className="pl-4">
                   <p className={cn('mt-1 text-3xl font-semibold tabular-nums', VALUE[t])}>{formatInt(i.value)}</p>
                   <p className="mt-1 flex items-center gap-1 text-[11px] text-fg-muted">

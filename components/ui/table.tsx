@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { cn } from '@/lib/ui/format';
+import { cn } from './cn';
 
 // Marcação semântica do Table do shadcn (https://v3.shadcn.com/docs/components/table, 2026-12-21), só com tokens.
 export const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(

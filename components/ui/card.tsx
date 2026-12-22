@@ -3,7 +3,7 @@
  * classes trocadas pelos tokens de docs/DESIGN.md.
  */
 import React from 'react';
-import { cn } from '@/lib/ui/format';
+import { cn } from './cn';
 
 export const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(({ className, ...props }, ref) => (
   <div ref={ref} className={cn('rounded-card border border-border bg-surface-raised text-fg shadow-card', className)} {...props} />

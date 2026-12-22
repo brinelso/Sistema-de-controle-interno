@@ -393,7 +393,7 @@ describe('Visão Projetos', () => {
     expect(within(table).getByText('26/05/2026 a 01/06/2026')).toBeTruthy();
     expect(within(section).getByText(/Cada coluna é uma semana/)).toBeTruthy();
   });
-  it('Entregas por período: 0 e 1 entrega usam o plural e o singular certos; todos zero mantém o eixo', async () => {
+  it('Entregas por período: 0 e 1 entrega usam o plural e o singular certos; todos zero mostra o vazio', async () => {
     nav.pathname = '/paineis/projetos';
     const make = (total: number, counts: number[]) => {
       const d = JSON.parse(JSON.stringify(PROJETOS));
@@ -405,7 +405,7 @@ describe('Visão Projetos', () => {
     const first = render(<PainelProjetosPage />);
     let section = (await screen.findByRole('heading', { name: 'Entregas por período' })).closest('section') as HTMLElement;
     expect(within(section).getByText('entregas no período').firstElementChild?.textContent).toBe('0');
-    expect(within(section).getByText('19/05')).toBeTruthy();
+    expect(within(section).getByText('Nenhuma entrega no período.')).toBeTruthy();
     expect(within(section).queryAllByRole('button', { name: /^\d\d\/\d\d/ })).toHaveLength(0);
     first.unmount();
     bodies['/api/paineis/projetos'] = () => json(200, make(1, [1, 0, 0]));

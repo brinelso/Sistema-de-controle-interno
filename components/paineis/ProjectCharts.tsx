@@ -49,7 +49,7 @@ export function DeliveriesChart({
       total={{ value: series.total, label: deliveriesTotalLabel(series.total) }}
       dataTable={dataTable}
     >
-      {items.length === 0 ? (
+      {items.length === 0 || series.total === 0 ? (
         <SectionEmpty>Nenhuma entrega no período.</SectionEmpty>
       ) : (
         <>
@@ -60,6 +60,7 @@ export function DeliveriesChart({
             onSelect={onSelect ? (it) => onSelect(it.key) : undefined}
           />
           <p className="mt-2 text-sm text-fg-muted">
+            {onSelect ? 'Clique numa coluna para ver os projetos dela. ' : ''}
             {mes
               ? 'Cada coluna é um mês do calendário; o primeiro e o último podem ser parciais.'
               : 'Cada coluna é uma semana (7 dias) que começa na data indicada; a última pode ter menos dias.'}{' '}
