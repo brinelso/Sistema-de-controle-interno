@@ -16,8 +16,8 @@ export default function PainelProjetosPage() {
         </DashboardShell>
       }
     >
-      <PanelFrame<ProjetosDTO> view="projetos" title="Projetos" subtitle="Prazos, situação e entregas" icon={FolderKanban}>
-        {(data, query) => <ProjetosView data={data} query={query} />}
+      <PanelFrame<ProjetosDTO> view="projetos" title="Projetos" subtitle="Quantas entregas, em que situação e com que prazo" icon={FolderKanban} periodInBar>
+        {(data, query, period) => <ProjetosView data={data} query={query} period={period} />}
       </PanelFrame>
     </Suspense>
   );

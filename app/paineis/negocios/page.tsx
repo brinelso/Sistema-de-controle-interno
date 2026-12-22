@@ -16,8 +16,8 @@ export default function PainelNegociosPage() {
         </DashboardShell>
       }
     >
-      <PanelFrame<NegociosDTO> view="negocios" title="Negócios" subtitle="Propostas, ganhos e perdas do funil comercial" icon={Briefcase}>
-        {(data, query) => <NegociosView data={data} query={query} />}
+      <PanelFrame<NegociosDTO> view="negocios" title="Negócios" subtitle="Propostas, ganhos e perdas do funil comercial" icon={Briefcase} periodInBar>
+        {(data, query, period) => <NegociosView data={data} query={query} period={period} />}
       </PanelFrame>
     </Suspense>
   );

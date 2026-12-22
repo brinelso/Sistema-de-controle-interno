@@ -1,10 +1,13 @@
 'use client';
 import React, { useId, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ArrowRight, BellRing, Briefcase } from 'lucide-react';
 import { DashboardSection, FOCUS_RING, SectionEmpty } from '@/components/dashboards/DashboardSection';
+import { serializeDrill, type ProjetosDrill } from '@/lib/paineis/drill';
 import { serializePanelQuery, type PanelQuery } from '@/lib/paineis/params';
 import { SCOPE_LABEL, type GeralDTO } from '@/lib/paineis/types';
+import { FilterBar } from './FilterBar';
 import { IndicatorGrid } from './IndicatorGrid';
 import { DeadlineStrip, DeliveriesChart, StatusChart } from './ProjectCharts';
 import { ArrowLink, GanhoNote, LINK_CLASS, periodText } from './shared';
@@ -17,31 +20,48 @@ export const ATTENTION_VISIBLE = 6;
  * "Atenção agora" (só o que a pessoa pode abrir, seis itens e "Ver todos") e, só se a API trouxer `commercial`, o resumo
  * comercial. Os cartões se alinham pelo topo.
  */
-export function GeralView({ data, query }: { data: GeralDTO; query: PanelQuery }) {
+export function GeralView({ data, query, period }: { data: GeralDTO; query: PanelQuery; period?: React.ReactNode }) {
   const periodLabel = periodText(data.period);
   const projetosQs = serializePanelQuery({ view: 'projetos', range: query.range, filters: {} }).toString();
   const projetosHref = `/paineis/projetos${projetosQs ? `?${projetosQs}` : ''}`;
+  const router = useRouter();
+  /** Abre a lista do recorte na Visão Projetos (mesmo `ver` da URL): a Geral não repete a tabela. */
+  const openInProjetos = (ver: ProjetosDrill) => {
+    const sp = serializePanelQuery({ view: 'projetos', range: query.range, filters: {} });
+    sp.set('ver', serializeDrill(ver));
+    router.push(`/paineis/projetos?${sp.toString()}`);
+  };
   const { deliveriesSeries, statusDistribution } = data.charts;
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
   const items = data.attention.items;
   const shown = expanded ? items : items.slice(0, ATTENTION_VISIBLE);
   return (
-    <div className="space-y-6">
+    <div className="space-y-3 sm:space-y-4">
+      <FilterBar period={period} summary={`Período: ${periodLabel}`} chips={[]} onRemove={() => {}} onClear={() => {}} />
       <IndicatorGrid indicators={data.indicators} period={data.period} />
-      <div className="grid items-start gap-6 lg:grid-cols-3">
+      <a
+        href="#atencao"
+        onClick={(e) => {
+          e.preventDefault();
+          const el = document.getElementById('atencao');
+          el?.focus();
+          el?.scrollIntoView?.({ block: 'start' });
+        }}
+        className={`flex min-h-10 items-center justify-between gap-2 rounded-control border border-warning/40 bg-warning-subtle px-3 py-2 text-sm font-medium text-warning-soft lg:hidden ${FOCUS_RING}`}
+      >
+        <span className="inline-flex min-w-0 items-center gap-2">
+          <BellRing className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="truncate">O que precisa de ação hoje? · {items.length === 1 ? '1 item' : `${items.length} itens`}</span>
+        </span>
+        <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+      </a>
+      <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-3">
         <div className="min-w-0 lg:col-span-2">
-          <DeliveriesChart series={deliveriesSeries} periodLabel={periodLabel} footer={<ArrowLink href={projetosHref}>Abrir Projetos</ArrowLink>} />
+          <DeliveriesChart title="Quantas entregas tivemos em cada período?" series={deliveriesSeries} onSelect={(bucket) => openInProjetos({ alvo: 'entregas', bucket })} periodLabel={periodLabel} footer={<ArrowLink href={projetosHref}>Abrir Projetos</ArrowLink>} />
         </div>
-        <div className="min-w-0">
-          <StatusChart distribution={statusDistribution} emptyMessage="Nenhum projeto ainda." />
-        </div>
-      </div>
-      <div className="grid items-start gap-6 lg:grid-cols-3">
-        <div className="min-w-0 lg:col-span-2">
-          <DeadlineStrip groups={data.deadlines.groups} emptyMessage="Nenhum projeto ativo." />
-        </div>
-        <DashboardSection title="Atenção agora" icon={BellRing} description="Itens que pedem uma ação sua" className="min-w-0">
+        <div id="atencao" tabIndex={-1} className="min-w-0 scroll-mt-4 rounded-card focus:outline-none focus:ring-2 focus:ring-focus focus:ring-offset-2 focus:ring-offset-surface">
+        <DashboardSection title={<span className="text-sm">O que precisa de ação hoje?</span>} icon={BellRing} description={`Atenção agora: ${items.length === 1 ? '1 item' : `${items.length} itens`} que pedem uma ação sua`} className="min-w-0">
           {items.length === 0 ? (
             <SectionEmpty>Nada pendente por aqui</SectionEmpty>
           ) : (
@@ -69,6 +89,15 @@ export function GeralView({ data, query }: { data: GeralDTO; query: PanelQuery }
             </>
           )}
         </DashboardSection>
+        </div>
+      </div>
+      <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-3">
+        <div className="min-w-0">
+          <StatusChart title="Como estão os projetos?" onSelect={(key) => openInProjetos({ alvo: 'status', situacao: key })} distribution={statusDistribution} emptyMessage="Nenhum projeto ainda." />
+        </div>
+        <div className="min-w-0 lg:col-span-2">
+          <DeadlineStrip title="O que vence e quando?" onSelect={(key) => openInProjetos({ alvo: 'prazo', prazo: key })} groups={data.deadlines.groups} emptyMessage="Nenhum projeto ativo." />
+        </div>
       </div>
       {data.commercial ? (
         <DashboardSection

@@ -18,7 +18,7 @@ export function ActiveFilters({
   onClear: () => void;
 }) {
   if (chips.length === 0) {
-    return <p className="text-xs text-fg-muted">Nenhum filtro ativo.</p>;
+    return <p className="sr-only">Nenhum filtro ativo.</p>;
   }
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtros ativos">

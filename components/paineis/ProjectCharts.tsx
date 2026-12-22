@@ -27,7 +27,9 @@ export function DeliveriesChart({
   selectedKey,
   onSelect,
   footer,
+  title = 'Entregas por período',
 }: {
+  title?: string;
   series: DeliveriesSeriesDTO;
   periodLabel: string;
   selectedKey?: string | null;
@@ -43,13 +45,13 @@ export function DeliveriesChart({
   };
   return (
     <ChartFrame
-      title="Entregas por período"
+      title={title}
       scope="PERIODO"
       periodLabel={periodLabel}
       total={{ value: series.total, label: deliveriesTotalLabel(series.total) }}
       dataTable={dataTable}
     >
-      {items.length === 0 ? (
+      {items.length === 0 || series.total === 0 ? (
         <SectionEmpty>Nenhuma entrega no período.</SectionEmpty>
       ) : (
         <>
@@ -60,6 +62,7 @@ export function DeliveriesChart({
             onSelect={onSelect ? (it) => onSelect(it.key) : undefined}
           />
           <p className="mt-2 text-sm text-fg-muted">
+            {onSelect ? 'Clique numa coluna para ver os projetos dela. ' : ''}
             {mes
               ? 'Cada coluna é um mês do calendário; o primeiro e o último podem ser parciais.'
               : 'Cada coluna é uma semana (7 dias) que começa na data indicada; a última pode ter menos dias.'}{' '}
@@ -77,7 +80,9 @@ export function StatusChart({
   selectedKey,
   onSelect,
   emptyMessage,
+  title = 'Projetos por situação',
 }: {
+  title?: string;
   distribution: StatusDistributionDTO;
   selectedKey?: string | null;
   onSelect?: (key: StatusDistributionDTO['items'][number]['key']) => void;
@@ -89,7 +94,7 @@ export function StatusChart({
     rows: distribution.items.map((i) => ({ key: i.key, cells: [STATUS_LABEL[i.key], i.count] })),
   };
   return (
-    <ChartFrame title="Projetos por situação" scope="ATUAL" total={{ value: total, label: total === 1 ? 'projeto' : 'projetos' }} dataTable={dataTable}>
+    <ChartFrame title={title} scope="ATUAL" total={{ value: total, label: total === 1 ? 'projeto' : 'projetos' }} dataTable={dataTable}>
       {total === 0 ? (
         <SectionEmpty>{emptyMessage}</SectionEmpty>
       ) : (
@@ -123,7 +128,9 @@ export function DeadlineStrip({
   selectedKey,
   onSelect,
   emptyMessage,
+  title = 'Próximos vencimentos',
 }: {
+  title?: string;
   groups: DeadlineBucketsDTO['groups'];
   selectedKey?: string | null;
   onSelect?: (key: Prazo) => void;
@@ -137,7 +144,7 @@ export function DeadlineStrip({
   };
   return (
     <ChartFrame
-      title="Próximos vencimentos"
+      title={title}
       scope="ATUAL"
       total={{ value: total, label: total === 1 ? 'projeto ativo com prazo' : 'projetos ativos com prazo' }}
       dataTable={dataTable}

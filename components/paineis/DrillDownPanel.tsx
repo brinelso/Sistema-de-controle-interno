@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { ErrorState, LoadingState } from '@/components/ui/Display';
 import { useDashboard } from '@/components/dashboards/useDashboard';
 import { pluralize } from '@/lib/ui/format';
+import { DetailTable, type DetailColumn } from './DetailTable';
 export interface DrillRow {
   key: string;
   title: string;
@@ -35,6 +36,9 @@ export function DrillDownPanel<T>({
   url,
   noun,
   toRow,
+  columns,
+  rowKey,
+  caption = 'Projetos do recorte',
   onClose,
 }: {
   /** Rótulo do recorte (ex.: "Ganhos comerciais, 19/05/2026 a 25/05/2026"). */
@@ -44,6 +48,11 @@ export function DrillDownPanel<T>({
   url: string;
   noun: [singular: string, plural: string];
   toRow: (item: T) => DrillRow;
+  /** Com colunas, o recorte vira tabela ordenável (paginada acima de 25 linhas); sem elas, lista. */
+  columns?: DetailColumn<T>[];
+  rowKey?: (item: T) => string;
+  /** Legenda (só leitor de tela) da tabela; padrão "Projetos do recorte". */
+  caption?: string;
   onClose: () => void;
 }) {
   const headingId = useId();
@@ -116,6 +125,10 @@ export function DrillDownPanel<T>({
             </p>
             {state.data.items.length === 0 && hidden === 0 ? (
               <p className="mt-2 text-sm text-fg-muted">Nenhum item neste recorte.</p>
+            ) : columns ? (
+              <div className="mt-2">
+                <DetailTable rows={state.data.items} columns={columns} rowKey={rowKey ?? ((item) => toRow(item).key)} caption={caption} />
+              </div>
             ) : (
               <ul className="mt-2 divide-y divide-border">
                 {state.data.items.map((item) => {

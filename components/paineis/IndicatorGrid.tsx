@@ -19,6 +19,7 @@ import { formatInt } from '@/lib/dashboards/format';
 import { variation } from '@/lib/paineis/variation';
 import { SCOPE_LABEL, type IndicatorDTO, type PanelPeriodDTO } from '@/lib/paineis/types';
 import { cn } from '@/lib/ui/format';
+import { Card, CardContent } from '@/components/ui/card';
 import { periodText } from './shared';
 type Tone = 'default' | 'danger' | 'warning' | 'success' | 'info' | 'primary';
 /** Faixa lateral e chip do ícone por tom (só tokens; o tom `default` é neutro). */
@@ -69,7 +70,7 @@ export function IndicatorGrid({ indicators, tone, period }: { indicators: Indica
   const comparing = period?.previous && indicators.some((i) => i.scope === 'PERIODO' && i.previous !== undefined) ? period : null;
   return (
     <div className="space-y-2">
-      <ul className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
+      <ul className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         {indicators.map((i) => {
           const meta = META[i.key] ?? { icon: FolderKanban, tone: 'default' as Tone };
           const t = tone?.[i.key] ?? meta.tone;
@@ -79,29 +80,33 @@ export function IndicatorGrid({ indicators, tone, period }: { indicators: Indica
           const VIcon = v ? VARIATION_ICON[v.direction] : null;
           return (
             <li key={i.key} data-indicator={i.key}>
-              <div className="relative flex h-full flex-col overflow-hidden rounded-card border border-border bg-surface-raised p-4 pl-5 shadow-card">
+              <Card className="relative flex h-full flex-col overflow-hidden pl-1">
                 <span aria-hidden="true" className={cn('absolute inset-y-0 left-0 w-1', RAIL[t])} />
-                <div className="flex items-start justify-between gap-2">
-                  <p className="min-w-0 text-[11px] font-semibold uppercase tracking-wide text-fg-muted">{i.label}</p>
-                  <span aria-hidden="true" className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-control', CHIP[t])}>
+                <div className="flex flex-row items-start justify-between gap-2 p-2.5 pb-0 pl-3 sm:p-4 sm:pb-0 sm:pl-4">
+                  <p className="min-w-0 break-normal text-[11px] font-semibold uppercase tracking-wide text-fg-muted [hyphens:manual]">{i.label}</p>
+                  <span aria-hidden="true" className={cn('hidden h-8 w-8 shrink-0 items-center sm:flex justify-center rounded-control', CHIP[t])}>
                     <Icon className="h-4 w-4" />
                   </span>
                 </div>
-                <p className={cn('mt-1 text-3xl font-semibold tabular-nums', VALUE[t])}>{formatInt(i.value)}</p>
-                <p className="mt-1 flex items-center gap-1 text-[11px] text-fg-muted">
-                  <ScopeIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  {SCOPE_LABEL[i.scope]}
-                </p>
-                {v && VIcon ? (
-                  <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[11px] text-fg-muted">
-                    <span>Período anterior: {formatInt(i.previous as number)}</span>
-                    <span className="inline-flex items-center gap-1 font-semibold text-fg">
-                      <VIcon className="h-3 w-3" aria-hidden="true" />
-                      Variação {v.text}
-                    </span>
+                <CardContent className="p-2.5 pl-3 pt-0 sm:p-4 sm:pl-4 sm:pt-0">
+                  <div className="flex items-baseline justify-between gap-2 sm:block">
+                  <p className={cn('text-xl sm:mt-1 sm:text-3xl font-semibold tabular-nums', VALUE[t])}>{formatInt(i.value)}</p>
+                  <p className="flex items-center gap-1 text-[11px] text-fg-muted sm:mt-1">
+                    <ScopeIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    {SCOPE_LABEL[i.scope]}
                   </p>
-                ) : null}
-              </div>
+                  </div>
+                  {v && VIcon ? (
+                    <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[11px] text-fg-muted">
+                      <span>Período anterior: {formatInt(i.previous as number)}</span>
+                      <span className="inline-flex items-center gap-1 font-semibold text-fg">
+                        <VIcon className="h-3 w-3" aria-hidden="true" />
+                        Variação {v.text}
+                      </span>
+                    </p>
+                  ) : null}
+                </CardContent>
+              </Card>
             </li>
           );
         })}

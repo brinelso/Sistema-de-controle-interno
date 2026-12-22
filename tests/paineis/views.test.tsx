@@ -14,6 +14,20 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(nav.search),
   usePathname: () => nav.pathname,
 }));
+vi.mock('recharts', async (orig) => {
+  const actual = await orig<typeof import('recharts')>();
+  return {
+    ...actual,
+    ResponsiveContainer: ({ children }: { children: React.ReactElement }) => (
+      <div style={{ width: 800, height: 260 }}>{React.cloneElement(children, { width: 800, height: 260 })}</div>
+    ),
+  };
+});
+(globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
 vi.mock('next/link', () => ({ default: ({ children, ...p }: any) => <a {...p}>{children}</a> }));
 vi.mock('@/contexts/ProfileContext', () => ({ useProfile: () => ({ currentProfile: null, loading: false }) }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
@@ -69,26 +83,25 @@ const kpi = (key: string) => document.querySelector(`[data-indicator="${key}"]`)
 describe('Visão Negócios', () => {
   it('escreve os valores em texto, com tabela equivalente e o rótulo de escopo de cada gráfico', async () => {
     render(<PainelNegociosPage />);
-    expect(await screen.findByRole('group', { name: 'Propostas, ganhos e perdas' })).toBeTruthy();
-    // valor da coluna em texto (aria-label do botão) e tabela sr-only com os mesmos números
-    expect(screen.getByRole('button', { name: 'Ganhos comerciais, 19/05: 2' })).toBeTruthy();
-    // os três totais ficam no cabeçalho, na ordem fixa
-    const frame = screen.getByRole('region', { name: 'Propostas, ganhos e perdas' });
-    expect(Array.from(frame.querySelectorAll('header ~ div > p')).map((p) => p.textContent)).toEqual(['5Propostas concluídas', '2Ganhos comerciais', '1Perdas']);
-    fireEvent.click(within(frame).getByRole('button', { name: 'Ver dados' }));
-    const table = screen.getByRole('table', { name: /Propostas, ganhos e perdas\. No período/ });
-    const rows = within(table).getAllByRole('row').slice(1).map((r) => Array.from(r.querySelectorAll('th,td')).map((c) => c.textContent));
+    const frame = await screen.findByRole('region', { name: 'Como ganhos e perdas evoluem?' });
+    expect(frame.querySelector('.recharts-surface')).toBeTruthy();
+    expect(within(frame).getByText(/Por semana · 3 semanas/)).toBeTruthy();
+    // valor em texto (aria-label do botão da tabela) e os totais no cabeçalho do card
+    expect(screen.getByRole('button', { name: '2 ganhos comerciais em Semana de 19/05 a 25/05/2026' })).toBeTruthy();
+    expect(frame.textContent).toContain('5 propostas concluídas');
+    const table = screen.getByRole('table', { name: /Ganhos e perdas por semana/ });
+    const rows = within(table).getAllByRole('row').slice(1, -1).map((r) => Array.from(r.querySelectorAll('th,td')).map((c) => c.textContent));
     expect(rows).toEqual([
-      ['19/05 (19/05/2026 a 25/05/2026)', '3', '2', '0'],
-      ['26/05 (26/05/2026 a 01/06/2026)', '0', '0', '0'],
-      ['02/06 (02/06/2026 a 08/06/2026)', '2', '0', '1'],
+      ['Semana de 19/05 a 25/05/2026', '3', '2', '0'],
+      ['Semana de 26/05 a 01/06/2026', '0', '0', '0'],
+      ['Semana de 02/06 a 08/06/2026', '2', '0', '1'],
     ]);
     // a soma de cada coluna da tabela é o total do cabeçalho
     expect([1, 2, 3].map((c) => rows.reduce((a, r) => a + Number(r[c]), 0))).toEqual([5, 2, 1]);
-    const cards = screen.getByRole('region', { name: 'Cards por etapa' });
+    const cards = screen.getByRole('region', { name: 'Onde estão os cards agora?' });
     expect(within(cards).getByText('Situação atual')).toBeTruthy();
     fireEvent.click(within(cards).getByRole('button', { name: 'Ver dados' }));
-    const pipeline = within(cards).getByRole('table', { name: /Cards por etapa\. Situação atual/ });
+    const pipeline = within(cards).getByRole('table', { name: /Onde estão os cards agora\?\. Situação atual/ });
     expect(within(pipeline).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['Reunião marcada4', 'Proposta3']);
   });
   it('ganho comercial vem com rótulo, selo "Não é faturamento" e nota em texto', async () => {
@@ -102,6 +115,8 @@ describe('Visão Negócios', () => {
       json(200, { ...NEGOCIOS, leadsByOrigin: null, unavailable: { leadsByOrigin: 'Indisponível: nenhum lead tem origem registrada.' } });
     render(<PainelNegociosPage />);
     expect((await screen.findByTestId('conversion-value')).textContent).toBe('25% · 2 de 8 cards');
+    expect(screen.getByRole('heading', { name: 'Qual é a taxa de conversão dos Cards?' })).toBeTruthy();
+    expect(screen.queryByText('Quanto dos leads converte?')).toBeNull();
     expect(screen.getByText(/Cards criados de 19\/05\/2026 a 15\/06\/2026/)).toBeTruthy();
     expect(screen.getByText('Indisponível: nenhum lead tem origem registrada.')).toBeTruthy();
   });
@@ -114,7 +129,7 @@ describe('Visão Negócios', () => {
   it('clicar numa coluna grava a seleção na URL (push) e preserva os filtros ativos', async () => {
     nav.search = 'resp=u1&periodo=7d';
     render(<PainelNegociosPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Ganhos comerciais, 19/05: 2' }));
+    fireEvent.click(await screen.findByRole('button', { name: '2 ganhos comerciais em Semana de 19/05 a 25/05/2026' }));
     expect(nav.push).toHaveBeenCalledTimes(1);
     const href = nav.push.mock.calls[0][0] as string;
     const sp = new URL(href, 'http://x').searchParams;
@@ -159,16 +174,12 @@ describe('Visão Negócios', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Reunião marcada 4' }));
     expect(nav.push.mock.calls[0][0]).toBe('/paineis/negocios?fase=rd');
   });
-  it('seletor Semana/Mês grava `agrupar` e descarta a seleção; teclado move o foco entre colunas', async () => {
+  it('seletor Semana/Mês grava `agrupar` e descarta a seleção', async () => {
     nav.search = 'serie=perdas&bucket=2026-06-02';
     render(<PainelNegociosPage />);
     await screen.findByRole('region', { name: /Perdas/ });
     fireEvent.click(screen.getByRole('button', { name: 'Mês' }));
     expect(nav.replace.mock.calls[0][0]).toBe('/paineis/negocios?agrupar=mes');
-    const first = screen.getByRole('button', { name: 'Propostas concluídas, 19/05: 3' });
-    first.focus();
-    fireEvent.keyDown(first.closest('[role="group"]') as HTMLElement, { key: 'ArrowRight' });
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ganhos comerciais, 19/05: 2' }));
   });
   it('chips dos filtros ativos com remover e "Limpar filtros" (mantém o período)', async () => {
     nav.search = 'periodo=7d&resp=u1&origem=GOOGLE&agrupar=mes';
@@ -183,13 +194,13 @@ describe('Visão Negócios', () => {
   });
   it('indicador "Propostas em aberto": "Situação atual" sempre; "Com filtros aplicados" só com filtro de resp, etapa ou origem', async () => {
     const view = render(<PainelNegociosPage />);
-    await screen.findByRole('group', { name: 'Propostas, ganhos e perdas' });
+    await screen.findByRole('region', { name: 'Como ganhos e perdas evoluem?' });
     expect(within(kpi('propostasAbertas')).getByText('Situação atual')).toBeTruthy();
     expect(screen.queryByText('Com filtros aplicados')).toBeNull();
     view.unmount();
     bodies['/api/paineis/negocios'] = () => json(200, { ...NEGOCIOS, appliedFilters: ['resp'] });
     render(<PainelNegociosPage />);
-    await screen.findByRole('group', { name: 'Propostas, ganhos e perdas' });
+    await screen.findByRole('region', { name: 'Como ganhos e perdas evoluem?' });
     expect(within(kpi('propostasAbertas')).getByText('Situação atual')).toBeTruthy();
     expect(screen.getAllByText('Com filtros aplicados')).toHaveLength(1);
     expect(screen.getByTestId('open-proposals-filtered').textContent).toContain('Propostas em aberto');
@@ -237,11 +248,11 @@ describe('Visão Negócios', () => {
   });
   it('mudar o período não transforma a situação atual em série: o pipeline segue rotulado e igual', async () => {
     const first = render(<PainelNegociosPage />);
-    const before = (await screen.findByRole('region', { name: 'Cards por etapa' })).textContent;
+    const before = (await screen.findByRole('region', { name: 'Onde estão os cards agora?' })).textContent;
     first.unmount();
     nav.search = 'periodo=custom&de=2026-01-01&ate=2026-01-31';
     render(<PainelNegociosPage />);
-    const after = (await screen.findByRole('region', { name: 'Cards por etapa' })).textContent;
+    const after = (await screen.findByRole('region', { name: 'Onde estão os cards agora?' })).textContent;
     expect(after).toBe(before);
     expect(after).toContain('Situação atual');
     expect(after).not.toContain('No período');
@@ -290,7 +301,7 @@ describe('Visão Negócios: gráficos refinados (Lote 4)', () => {
   it('"Cards por etapa": etapas abertas em ordem, subtotal só com abertas e bloco Desfechos com os mesmos links', async () => {
     bodies['/api/paineis/negocios'] = () => json(200, withPhases(FUNIL));
     render(<PainelNegociosPage />);
-    const frame = await screen.findByRole('region', { name: 'Cards por etapa' });
+    const frame = await screen.findByRole('region', { name: 'Onde estão os cards agora?' });
     expect(frame.textContent).toContain('7Cards em andamento');
     const open = within(frame).getByRole('list', { name: /Cards em andamento por etapa/ });
     expect(within(open).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Reunião marcada4', 'Proposta3']);
@@ -308,9 +319,9 @@ describe('Visão Negócios: gráficos refinados (Lote 4)', () => {
         leadsByAssignee: { scope: 'PERIODO', total: 7, items: [{ key: 'u1', label: 'Maria', count: 2 }, { key: '', label: 'Sem responsável', count: 5 }] },
       });
     render(<PainelNegociosPage />);
-    const origem = within(await screen.findByRole('region', { name: 'Leads por origem' })).getByRole('list', { name: 'Leads por origem' });
+    const origem = within(await screen.findByRole('region', { name: 'De onde vêm os leads?' })).getByRole('list', { name: 'De onde vêm os leads?' });
     expect(within(origem).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Google (minerador)5', 'Sem origem registrada1']);
-    const resp = within(screen.getByRole('region', { name: 'Leads por responsável' })).getByRole('list', { name: 'Leads por responsável' });
+    const resp = within(screen.getByRole('region', { name: 'Quem trabalha mais leads?' })).getByRole('list', { name: 'Quem trabalha mais leads?' });
     expect(within(resp).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Sem responsável5', 'Maria2']);
   });
   it('zero observado não é indisponível: 0% com "0 de N cards" e lista de leads vazia dizem zero; null mostra o motivo', async () => {
@@ -329,7 +340,7 @@ describe('Visão Negócios: gráficos refinados (Lote 4)', () => {
     nav.search = 'fase=rp';
     bodies['/api/paineis/negocios'] = () => json(200, withPhases(FUNIL));
     render(<PainelNegociosPage />);
-    const frame = await screen.findByRole('region', { name: 'Cards por etapa' });
+    const frame = await screen.findByRole('region', { name: 'Onde estão os cards agora?' });
     expect(within(frame).getByRole('button', { name: 'Proposta 3' }).getAttribute('aria-pressed')).toBe('true');
     expect(within(frame).getByRole('button', { name: 'Reunião marcada 4' }).getAttribute('aria-pressed')).toBe('false');
     expect(within(frame).getByRole('button', { name: 'Ganho 5' }).getAttribute('aria-pressed')).toBe('false');
@@ -339,9 +350,10 @@ describe('Visão Negócios: gráficos refinados (Lote 4)', () => {
     bodies['/api/paineis/negocios'] = () =>
       json(200, { ...NEGOCIOS, groupedSeries: { ...NEGOCIOS.groupedSeries, buckets, totals: { propostas: 0, ganhos: 0, perdas: 0 } } });
     render(<PainelNegociosPage />);
-    const frame = await screen.findByRole('region', { name: 'Propostas, ganhos e perdas' });
-    expect(Array.from(frame.querySelectorAll('header ~ div > p')).map((p) => p.textContent)).toEqual(['0Propostas concluídas', '0Ganhos comerciais', '0Perdas']);
-    expect(within(frame).queryAllByRole('button', { name: /^(Propostas concluídas|Ganhos comerciais|Perdas), \d\d\/\d\d: / })).toHaveLength(0);
+    const frame = await screen.findByRole('region', { name: 'Como ganhos e perdas evoluem?' });
+    expect(frame.textContent).toContain('0 propostas concluídas');
+    expect(within(frame).getByText('Nenhum evento no período.')).toBeTruthy();
+    expect(screen.queryAllByRole('button', { name: /^\d+ (ganhos comerciais|perdas|propostas concluídas) em / })).toHaveLength(0);
     expect(screen.queryByText(/Indisponível/)).toBeNull();
   });
   it('comparação identifica o período atual e o anterior', async () => {
@@ -364,21 +376,21 @@ describe('Visão Projetos', () => {
     render(<PainelProjetosPage />);
     expect(await screen.findByRole('button', { name: 'Tecnologia e Software, Atrasadas: 2' })).toBeTruthy();
     for (const [title, scope] of [
-      ['Etapas por setor', 'Situação atual'],
-      ['Próximos vencimentos', 'Situação atual'],
-      ['Entregas por período', 'No período: 19/05/2026 a 15/06/2026'],
-      ['Projetos por situação', 'Situação atual'],
+      ['Onde estão os atrasos?', 'Situação atual'],
+      ['O que vence e quando?', 'Situação atual'],
+      ['Quantas entregas tivemos em cada período?', 'No período: 19/05/2026 a 15/06/2026'],
+      ['Como estão os projetos?', 'Situação atual'],
     ]) {
       const section = screen.getByRole('heading', { name: title }).closest('section') as HTMLElement;
       expect(within(section).getByText(scope)).toBeTruthy();
       fireEvent.click(within(section).getByRole('button', { name: 'Ver dados' }));
-      expect(within(section).getByRole('table', { name: new RegExp(`^${title}\\.`) })).toBeTruthy();
+      expect(within(section).getByRole('table', { name: new RegExp(`^${title.replace('?', '\\?')}\\.`) })).toBeTruthy();
     }
   });
   it('Entregas por período: colunas com valor visível, total em destaque, datas de cada intervalo e soma igual ao total', async () => {
     nav.pathname = '/paineis/projetos';
     render(<PainelProjetosPage />);
-    const section = (await screen.findByRole('heading', { name: 'Entregas por período' })).closest('section') as HTMLElement;
+    const section = (await screen.findByRole('heading', { name: 'Quantas entregas tivemos em cada período?' })).closest('section') as HTMLElement;
     const chart = within(section).getByRole('group', { name: /uma coluna por semana/ });
     // valor visível antes de qualquer interação; intervalo zero fica sem valor e sem botão
     expect(within(chart).getAllByText('2').length).toBeGreaterThan(0);
@@ -393,7 +405,7 @@ describe('Visão Projetos', () => {
     expect(within(table).getByText('26/05/2026 a 01/06/2026')).toBeTruthy();
     expect(within(section).getByText(/Cada coluna é uma semana/)).toBeTruthy();
   });
-  it('Entregas por período: 0 e 1 entrega usam o plural e o singular certos; todos zero mantém o eixo', async () => {
+  it('Entregas por período: 0 e 1 entrega usam o plural e o singular certos; todos zero mostra o vazio', async () => {
     nav.pathname = '/paineis/projetos';
     const make = (total: number, counts: number[]) => {
       const d = JSON.parse(JSON.stringify(PROJETOS));
@@ -403,14 +415,14 @@ describe('Visão Projetos', () => {
     };
     bodies['/api/paineis/projetos'] = () => json(200, make(0, [0, 0, 0]));
     const first = render(<PainelProjetosPage />);
-    let section = (await screen.findByRole('heading', { name: 'Entregas por período' })).closest('section') as HTMLElement;
+    let section = (await screen.findByRole('heading', { name: 'Quantas entregas tivemos em cada período?' })).closest('section') as HTMLElement;
     expect(within(section).getByText('entregas no período').firstElementChild?.textContent).toBe('0');
-    expect(within(section).getByText('19/05')).toBeTruthy();
+    expect(within(section).getByText('Nenhuma entrega no período.')).toBeTruthy();
     expect(within(section).queryAllByRole('button', { name: /^\d\d\/\d\d/ })).toHaveLength(0);
     first.unmount();
     bodies['/api/paineis/projetos'] = () => json(200, make(1, [1, 0, 0]));
     render(<PainelProjetosPage />);
-    section = (await screen.findByRole('heading', { name: 'Entregas por período' })).closest('section') as HTMLElement;
+    section = (await screen.findByRole('heading', { name: 'Quantas entregas tivemos em cada período?' })).closest('section') as HTMLElement;
     expect(within(section).getByText('entrega no período').firstElementChild?.textContent).toBe('1');
   });
   it('clicar numa coluna de entregas grava `ver=entregas:` e a lista traz os ocultos', async () => {
@@ -431,7 +443,7 @@ describe('Visão Projetos', () => {
   it('Projetos por situação: barras na ordem do fluxo, atrasados em destaque, total no cabeçalho e clique abre a lista', async () => {
     nav.pathname = '/paineis/projetos';
     render(<PainelProjetosPage />);
-    const section = (await screen.findByRole('heading', { name: 'Projetos por situação' })).closest('section') as HTMLElement;
+    const section = (await screen.findByRole('heading', { name: 'Como estão os projetos?' })).closest('section') as HTMLElement;
     expect(within(section).getByText('projetos').firstElementChild?.textContent).toBe('9');
     const rows = within(within(section).getByRole('list', { name: 'Projetos por situação' })).getAllByRole('listitem');
     expect(rows.map((r) => r.textContent)).toEqual(['Aguardando alocação0', 'Em andamento4', 'Atrasado2', 'Concluído3', 'Cancelado0']);
@@ -450,7 +462,7 @@ describe('Visão Projetos', () => {
     d.charts.stackedBySector.totals = { noPrazo: 6, atrasadas: 6, total: 12 };
     bodies['/api/paineis/projetos'] = () => json(200, d);
     render(<PainelProjetosPage />);
-    const section = (await screen.findByRole('heading', { name: 'Etapas por setor' })).closest('section') as HTMLElement;
+    const section = (await screen.findByRole('heading', { name: 'Onde estão os atrasos?' })).closest('section') as HTMLElement;
     expect(within(section).getByText('etapas ativas').firstElementChild?.textContent).toBe('12');
     const list = within(section).getByRole('list', { name: /Etapas no prazo e atrasadas por setor/ });
     expect(within(list).getAllByRole('button', { name: /, Atrasadas: / }).map((b) => b.getAttribute('aria-label'))).toEqual([
@@ -466,7 +478,7 @@ describe('Visão Projetos', () => {
   it('Próximos vencimentos: faixa na ordem fixa, sem minibarras; legenda explica o indicador de 7 dias; clique abre a lista', async () => {
     nav.pathname = '/paineis/projetos';
     render(<PainelProjetosPage />);
-    const section = (await screen.findByRole('heading', { name: 'Próximos vencimentos' })).closest('section') as HTMLElement;
+    const section = (await screen.findByRole('heading', { name: 'O que vence e quando?' })).closest('section') as HTMLElement;
     const strip = within(section).getByRole('list', { name: /Próximos vencimentos por faixa/ });
     expect(within(strip).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       '2Atrasados',
@@ -518,9 +530,9 @@ describe('Visão Projetos', () => {
     one.detail = { lateStages: 0, openClientPendencies: 0, completedValue: { label: 'Valor de projetos concluídos', total: '100.00', projects: 1, note: 'nota' } };
     bodies['/api/paineis/projetos'] = () => json(200, one);
     render(<PainelProjetosPage />);
-    const entregas = (await screen.findByRole('heading', { name: 'Entregas por período' })).closest('section') as HTMLElement;
+    const entregas = (await screen.findByRole('heading', { name: 'Quantas entregas tivemos em cada período?' })).closest('section') as HTMLElement;
     expect(within(entregas).getByText('entrega no período').firstElementChild?.textContent).toBe('1');
-    const situacao = screen.getByRole('heading', { name: 'Projetos por situação' }).closest('section') as HTMLElement;
+    const situacao = screen.getByRole('heading', { name: 'Como estão os projetos?' }).closest('section') as HTMLElement;
     expect(within(situacao).getByText('projeto').firstElementChild?.textContent).toBe('1');
     expect(screen.getByText(/· 1 projeto(?! )/)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/\b1 projetos\b/);
@@ -556,13 +568,13 @@ describe('Visão Geral', () => {
   it('sem a chave `commercial` não há resumo comercial nem link para Negócios; entregas e situação em texto', async () => {
     nav.pathname = '/paineis';
     render(<PainelGeralPage />);
-    expect(await screen.findByText('Atenção agora')).toBeTruthy();
+    expect(await screen.findByText('O que precisa de ação hoje?')).toBeTruthy();
     expect(screen.queryByText('Resumo comercial')).toBeNull();
     expect(screen.queryByRole('link', { name: /Abrir Negócios/ })).toBeNull();
-    for (const title of ['Entregas por período', 'Projetos por situação', 'Próximos vencimentos']) {
+    for (const title of ['Quantas entregas tivemos em cada período?', 'Como estão os projetos?', 'O que vence e quando?']) {
       const section = screen.getByRole('heading', { name: title }).closest('section') as HTMLElement;
       fireEvent.click(within(section).getByRole('button', { name: 'Ver dados' }));
-      expect(within(section).getByRole('table', { name: new RegExp(`^${title}\\.`) })).toBeTruthy();
+      expect(within(section).getByRole('table', { name: new RegExp(`^${title.replace('?', '\\?')}\\.`) })).toBeTruthy();
     }
     expect(screen.getByRole('link', { name: /Projeto Alfa/ }).getAttribute('href')).toBe('/projetos/p1');
   });
@@ -583,20 +595,20 @@ describe('Visão Geral', () => {
   it('Geral: entregas em colunas sem seleção (o atalho leva a Projetos) e faixa de prazos na ordem fixa', async () => {
     nav.pathname = '/paineis';
     render(<PainelGeralPage />);
-    const section = (await screen.findByRole('heading', { name: 'Entregas por período' })).closest('section') as HTMLElement;
+    const section = (await screen.findByRole('heading', { name: 'Quantas entregas tivemos em cada período?' })).closest('section') as HTMLElement;
     expect(within(section).getByText('entregas no período').firstElementChild?.textContent).toBe('3');
-    expect(within(section).queryAllByRole('button', { name: /^\d\d\/\d\d/ })).toHaveLength(0);
+    expect(within(section).getAllByRole('button', { name: /^\d\d\/\d\d/ }).length).toBeGreaterThan(0);
     expect(within(section).getByRole('link', { name: /Abrir Projetos/ })).toBeTruthy();
     const strip = screen.getByRole('list', { name: /Próximos vencimentos por faixa/ });
     expect(within(strip).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['2Atrasados', '0Hoje', '1Próximos 7 dias', '3 8 a 30 dias'.replace(' ', ''), '0Depois de 30 dias']);
-    expect(within(strip).queryAllByRole('button')).toHaveLength(0);
+    expect(within(strip).getAllByRole('button').length).toBeGreaterThan(0);
   });
   it('Atenção agora: seis itens e "Ver todos" expande na própria seção', async () => {
     nav.pathname = '/paineis';
     const many = Array.from({ length: 9 }, (_, i) => ({ kind: 'ETAPA_ATRASADA', title: `Projeto ${i + 1}`, detail: 'Etapa atrasada', href: `/projetos/p${i + 1}` }));
     bodies['/api/paineis/geral'] = () => json(200, { ...GERAL, attention: { items: many } });
     render(<PainelGeralPage />);
-    const section = (await screen.findByRole('heading', { name: 'Atenção agora' })).closest('section') as HTMLElement;
+    const section = (await screen.findByRole('heading', { name: 'O que precisa de ação hoje?' })).closest('section') as HTMLElement;
     expect(within(section).getAllByRole('link')).toHaveLength(6);
     const toggle = within(section).getByRole('button', { name: 'Ver todos (9)' });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
@@ -607,7 +619,7 @@ describe('Visão Geral', () => {
   it('Atenção agora: com até seis itens não há "Ver todos"', async () => {
     nav.pathname = '/paineis';
     render(<PainelGeralPage />);
-    await screen.findByRole('heading', { name: 'Atenção agora' });
+    await screen.findByRole('heading', { name: 'O que precisa de ação hoje?' });
     expect(screen.queryByRole('button', { name: /Ver todos/ })).toBeNull();
   });
   it('comparação: identifica os dois intervalos e distingue zero observado de dado ausente', async () => {
