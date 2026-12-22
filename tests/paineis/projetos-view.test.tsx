@@ -25,11 +25,39 @@ afterEach(() => {
 });
 
 describe('ProjetosView (tarefa 11)', () => {
-  it('Entregas por período vem antes de Etapas por setor', () => {
+  it('Entregas por período e "Onde estão os atrasos?" ficam na mesma linha, logo depois dos indicadores (tarefa 24)', () => {
     render(<ProjetosView data={data} query={query} />);
     const a = screen.getByRole('heading', { name: 'Quantas entregas tivemos em cada período?' });
-    const b = screen.getByRole('heading', { name: 'Quais setores têm etapas atrasadas?' });
+    const b = screen.getByRole('heading', { name: 'Onde estão os atrasos?' });
     expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const row = a.closest('.lg\\:grid-cols-3');
+    expect(row).toBeTruthy();
+    expect(row!.contains(b)).toBe(true);
+    const tabela = screen.getByRole('table', { name: /Entregas por semana/ });
+    expect(row!.compareDocumentPosition(tabela) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(row!.contains(tabela)).toBe(false);
+  });
+
+  it('PeriodTable mostra entregas por semana com acumulado e o valor abre ver=entregas:<bucket> pelo teclado', () => {
+    render(<ProjetosView data={data} query={query} />);
+    const table = screen.getByRole('table', { name: /Entregas por semana/ });
+    const rows = within(table).getAllByRole('row').slice(1, -1);
+    const cells = rows.map((r) => Array.from(r.querySelectorAll('td')).slice(1).map((c) => c.textContent));
+    expect(cells).toEqual([['2', '2'], ['0', '2'], ['1', '3']]);
+    const total = within(table).getAllByRole('row').at(-1)!;
+    expect(total.textContent).toContain('3');
+    const btn = within(table).getByRole('button', { name: /2 entregas em/ });
+    btn.focus();
+    expect(document.activeElement).toBe(btn);
+    fireEvent.click(btn); // Enter em <button> dispara click
+    expect(String(nav.push.mock.calls[0][0])).toContain('ver=entregas%3A2026-05-19');
+  });
+
+  it('um único seletor de período, dentro da barra de filtros', () => {
+    render(<ProjetosView data={data} query={query} period={<div role="group" aria-label="Período do painel" />} />);
+    const bar = screen.getByRole('region', { name: 'Filtros' });
+    expect(screen.getAllByRole('group', { name: 'Período do painel' })).toHaveLength(1);
+    expect(within(bar).getByRole('group', { name: 'Período do painel' })).toBeTruthy();
   });
 
   it('total mostrado = soma das colunas da tabela sr-only', () => {

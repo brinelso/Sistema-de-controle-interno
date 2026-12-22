@@ -374,7 +374,7 @@ describe('Visão Projetos', () => {
     render(<PainelProjetosPage />);
     expect(await screen.findByRole('button', { name: 'Tecnologia e Software, Atrasadas: 2' })).toBeTruthy();
     for (const [title, scope] of [
-      ['Quais setores têm etapas atrasadas?', 'Situação atual'],
+      ['Onde estão os atrasos?', 'Situação atual'],
       ['O que vence e quando?', 'Situação atual'],
       ['Quantas entregas tivemos em cada período?', 'No período: 19/05/2026 a 15/06/2026'],
       ['Como estão os projetos?', 'Situação atual'],
@@ -460,7 +460,7 @@ describe('Visão Projetos', () => {
     d.charts.stackedBySector.totals = { noPrazo: 6, atrasadas: 6, total: 12 };
     bodies['/api/paineis/projetos'] = () => json(200, d);
     render(<PainelProjetosPage />);
-    const section = (await screen.findByRole('heading', { name: 'Quais setores têm etapas atrasadas?' })).closest('section') as HTMLElement;
+    const section = (await screen.findByRole('heading', { name: 'Onde estão os atrasos?' })).closest('section') as HTMLElement;
     expect(within(section).getByText('etapas ativas').firstElementChild?.textContent).toBe('12');
     const list = within(section).getByRole('list', { name: /Etapas no prazo e atrasadas por setor/ });
     expect(within(list).getAllByRole('button', { name: /, Atrasadas: / }).map((b) => b.getAttribute('aria-label'))).toEqual([
