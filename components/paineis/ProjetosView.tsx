@@ -133,6 +133,7 @@ export function ProjetosView({ data, query }: { data: ProjetosDTO; query: PanelQ
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <div className="min-w-0 lg:col-span-2">
           <DeliveriesChart
+            title="Quantas entregas tivemos em cada período?"
             series={charts.deliveriesSeries}
             periodLabel={periodLabel}
             selectedKey={ver?.alvo === 'entregas' ? ver.bucket : null}
@@ -141,6 +142,7 @@ export function ProjetosView({ data, query }: { data: ProjetosDTO; query: PanelQ
         </div>
         <div className="min-w-0">
           <StatusChart
+            title="Como estão os projetos?"
             distribution={charts.statusDistribution}
             selectedKey={ver?.alvo === 'status' ? ver.situacao : null}
             onSelect={(key) => open({ alvo: 'status', situacao: key })}
@@ -163,7 +165,7 @@ export function ProjetosView({ data, query }: { data: ProjetosDTO; query: PanelQ
       ) : null}
       <div className="min-w-0">
         <ChartFrame
-          title="Etapas por setor"
+          title="Quais setores têm etapas atrasadas?"
           scope="ATUAL"
           total={{ value: sectorTotal, label: sectorTotal === 1 ? 'etapa ativa' : 'etapas ativas' }}
           dataTable={sectorTable}
@@ -182,6 +184,7 @@ export function ProjetosView({ data, query }: { data: ProjetosDTO; query: PanelQ
         </ChartFrame>
       </div>
       <DeadlineStrip
+        title="O que vence e quando?"
         groups={charts.deadlineBuckets.groups}
         selectedKey={ver?.alvo === 'prazo' ? ver.prazo : null}
         onSelect={(key) => open({ alvo: 'prazo', prazo: key })}

@@ -1,11 +1,13 @@
 'use client';
 import React from 'react';
-import { Filter, Percent, Rows3 } from 'lucide-react';
+import { Percent, Rows3 } from 'lucide-react';
 import { ChartFrame } from '@/components/charts/ChartFrame';
 import { HorizontalBars } from '@/components/charts/HorizontalBars';
 import { GroupedColumns, type GroupedSelection } from '@/components/charts/GroupedColumns';
 import { DashboardSection } from '@/components/dashboards/DashboardSection';
+import Link from 'next/link';
 import { formatDayKey } from '@/lib/dashboards/format';
+import { saoPauloDayKey } from '@/lib/dashboards/period';
 import { filterChips } from '@/lib/paineis/filter-chips';
 import { SERIE_LABEL, SERIES, type NegociosListItem, type VolumeDTO } from '@/lib/paineis/negocios-aggregate';
 import { serializePanelQuery, type PanelQuery, type Serie } from '@/lib/paineis/params';
@@ -18,13 +20,36 @@ import {
   type FilterKey,
 } from '@/lib/paineis/query-edit';
 import { SCOPE_LABEL, type NegociosDTO } from '@/lib/paineis/types';
-import { ActiveFilters } from './ActiveFilters';
 import { DrillDownPanel } from './DrillDownPanel';
+import type { DetailColumn } from './DetailTable';
+import { FilterBar } from './FilterBar';
 import { FilterSelect } from './FilterSelect';
 import { IndicatorGrid } from './IndicatorGrid';
 import { GanhoNote, SegmentedToggle, periodText } from './shared';
 import { usePanelQuery } from './usePanelQuery';
 type CardItem = Omit<NegociosListItem, 'phaseId'> & { href: string };
+const dayOf = (iso: string) => formatDayKey(saoPauloDayKey(new Date(iso)));
+const NO_OWNER = 'Sem responsável';
+const rowKeyOf = (i: CardItem) => `${i.id}-${i.serie ?? ''}`;
+const BASE_COLUMNS: DetailColumn<CardItem>[] = [
+  {
+    key: 'card',
+    header: 'Card',
+    cell: (i) => (
+      <Link href={i.href} className="font-medium text-fg underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+        {i.title}
+      </Link>
+    ),
+    sortValue: (i) => i.title,
+  },
+  { key: 'etapa', header: 'Etapa', cell: (i) => i.phaseName || 'Sem etapa', sortValue: (i) => i.phaseName || null },
+  { key: 'resp', header: 'Responsável', cell: (i) => i.assigneeName ?? NO_OWNER, sortValue: (i) => i.assigneeName ?? null },
+];
+/** Série e Data só existem nos recortes do gráfico de período; no recorte por etapa (situação atual) saem da tabela. */
+const PERIOD_COLUMNS: DetailColumn<CardItem>[] = [
+  { key: 'serie', header: 'Série', cell: (i) => (i.serie ? SERIE_LABEL[i.serie] : '-'), sortValue: (i) => (i.serie ? SERIE_LABEL[i.serie] : null) },
+  { key: 'data', header: 'Data', cell: (i) => (i.at ? dayOf(i.at) : '-'), sortValue: (i) => i.at ?? null },
+];
 const SERIES_DEFS = [
   { key: 'propostas', label: SERIE_LABEL.propostas, tone: 'info' },
   { key: 'ganhos', label: SERIE_LABEL.ganhos, tone: 'success' },
@@ -82,35 +107,28 @@ export function NegociosView({ data, query }: { data: NegociosDTO; query: PanelQ
   const previous = data.period.previous;
   return (
     <div className="space-y-6">
-      <section aria-label="Filtros" className="space-y-3 rounded-card border border-border bg-surface-raised p-3 sm:p-4">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-fg-muted">
-          <Filter className="h-3.5 w-3.5 text-primary-soft" aria-hidden="true" />
-          Filtros
-        </div>
-        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3">
+      <FilterBar summary={`Período: ${periodLabel}`} chips={chips} onRemove={(key) => edit(key, undefined)} onClear={() => nav.navigate(clearAllFilters(query))}>
+        <FilterSelect
+          label="Responsável"
+          value={filters.resp}
+          options={options.responsaveis.map((r) => ({ value: r.id, label: r.name }))}
+          onChange={(v) => edit('resp', v)}
+        />
+        <FilterSelect
+          label="Etapa"
+          value={filters.etapa}
+          options={options.etapas.map((e) => ({ value: e.id, label: e.name }))}
+          onChange={(v) => edit('etapa', v)}
+        />
+        {options.origens.length > 0 || filters.origem !== undefined ? (
           <FilterSelect
-            label="Responsável"
-            value={filters.resp}
-            options={options.responsaveis.map((r) => ({ value: r.id, label: r.name }))}
-            onChange={(v) => edit('resp', v)}
+            label="Origem do lead"
+            value={filters.origem}
+            options={options.origens.map((o) => ({ value: o.key, label: o.label }))}
+            onChange={(v) => edit('origem', v)}
           />
-          <FilterSelect
-            label="Etapa"
-            value={filters.etapa}
-            options={options.etapas.map((e) => ({ value: e.id, label: e.name }))}
-            onChange={(v) => edit('etapa', v)}
-          />
-          {options.origens.length > 0 || filters.origem !== undefined ? (
-            <FilterSelect
-              label="Origem do lead"
-              value={filters.origem}
-              options={options.origens.map((o) => ({ value: o.key, label: o.label }))}
-              onChange={(v) => edit('origem', v)}
-            />
-          ) : null}
-        </div>
-        <ActiveFilters chips={chips} onRemove={(key) => edit(key, undefined)} onClear={() => nav.navigate(clearAllFilters(query))} />
-      </section>
+        ) : null}
+      </FilterBar>
       <div className="space-y-3">
         <IndicatorGrid indicators={data.indicators.map(({ note: _note, ...i }) => i)} />
         {data.appliedFilters.length > 0 ? (
@@ -128,7 +146,7 @@ export function NegociosView({ data, query }: { data: NegociosDTO; query: PanelQ
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <div className="min-w-0 lg:col-span-2">
           <ChartFrame
-            title="Propostas, ganhos e perdas"
+            title="Quantas propostas, ganhos e perdas tivemos em cada período?"
             scope="PERIODO"
             periodLabel={periodLabel}
             total={SERIES.map((s) => ({ value: group.totals[s], label: SERIE_LABEL[s] }))}
@@ -148,6 +166,9 @@ export function NegociosView({ data, query }: { data: NegociosDTO; query: PanelQ
                 onChange={(v) => nav.navigate(withAgrupar(query, v))}
               />
             </div>
+            {SERIES.every((s) => group.totals[s] === 0) ? (
+              <p className="text-sm text-fg-muted">Nenhum evento no período.</p>
+            ) : (
             <GroupedColumns
               ariaLabel="Propostas, ganhos e perdas"
               buckets={group.buckets.map((b) => ({
@@ -161,11 +182,12 @@ export function NegociosView({ data, query }: { data: NegociosDTO; query: PanelQ
               onSelect={(s) => select({ serie: s.serie as Serie | undefined, bucket: s.bucket })}
               emptyMessage="Nenhum evento no período."
             />
+            )}
           </ChartFrame>
         </div>
         <div className="min-w-0">
           <ChartFrame
-            title="Cards por etapa"
+            title="Onde estão os cards agora?"
             scope="ATUAL"
             total={{ value: openTotal, label: 'Cards em andamento' }}
             dataTable={{
@@ -216,6 +238,9 @@ export function NegociosView({ data, query }: { data: NegociosDTO; query: PanelQ
           url={drillUrl}
           noun={noun}
           onClose={closeDrill}
+          columns={filters.fase !== undefined ? BASE_COLUMNS : [...BASE_COLUMNS, ...PERIOD_COLUMNS]}
+          rowKey={rowKeyOf}
+          caption="Cards do recorte"
           toRow={(item) => ({
             key: `${item.id}-${item.serie ?? ''}`,
             title: item.title,
@@ -227,7 +252,7 @@ export function NegociosView({ data, query }: { data: NegociosDTO; query: PanelQ
       ) : null}
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <DashboardSection
-          title="Taxa de conversão"
+          title={<span className="text-sm">Quanto dos leads converte?</span>}
           icon={Percent}
           description={`${SCOPE_LABEL.PERIODO}: coorte de cards criados em ${periodLabel}`}
           className="min-w-0"
@@ -247,15 +272,15 @@ export function NegociosView({ data, query }: { data: NegociosDTO; query: PanelQ
         </DashboardSection>
         <div className="min-w-0">
           {data.leadsByOrigin ? (
-            <VolumeBars title="Leads por origem" noun="Origem" volume={data.leadsByOrigin} periodLabel={periodLabel} empty="Nenhum lead no período." />
+            <VolumeBars title="De onde vêm os leads?" noun="Origem" volume={data.leadsByOrigin} periodLabel={periodLabel} empty="Nenhum lead no período." />
           ) : (
-            <DashboardSection title="Leads por origem" icon={Rows3} description={`${SCOPE_LABEL.PERIODO}: leads criados em ${periodLabel}`}>
+            <DashboardSection title="De onde vêm os leads?" icon={Rows3} description={`${SCOPE_LABEL.PERIODO}: leads criados em ${periodLabel}`}>
               <p className="text-sm text-fg-muted">{data.unavailable.leadsByOrigin ?? 'Indisponível.'}</p>
             </DashboardSection>
           )}
         </div>
         <div className="min-w-0">
-          <VolumeBars title="Leads por responsável" noun="Responsável" volume={data.leadsByAssignee} periodLabel={periodLabel} empty="Nenhum lead no período." />
+          <VolumeBars title="Quem trabalha mais leads?" noun="Responsável" volume={data.leadsByAssignee} periodLabel={periodLabel} empty="Nenhum lead no período." />
         </div>
       </div>
     </div>

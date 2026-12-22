@@ -27,8 +27,8 @@ afterEach(() => {
 describe('ProjetosView (tarefa 11)', () => {
   it('Entregas por período vem antes de Etapas por setor', () => {
     render(<ProjetosView data={data} query={query} />);
-    const a = screen.getByRole('heading', { name: 'Entregas por período' });
-    const b = screen.getByRole('heading', { name: 'Etapas por setor' });
+    const a = screen.getByRole('heading', { name: 'Quantas entregas tivemos em cada período?' });
+    const b = screen.getByRole('heading', { name: 'Quais setores têm etapas atrasadas?' });
     expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -36,7 +36,7 @@ describe('ProjetosView (tarefa 11)', () => {
     render(<ProjetosView data={data} query={query} />);
     const sum = data.charts.deliveriesSeries.buckets.reduce((s: number, b: any) => s + b.count, 0);
     expect(sum).toBe(data.charts.deliveriesSeries.total);
-    const frame = screen.getByRole('region', { name: 'Entregas por período' });
+    const frame = screen.getByRole('region', { name: 'Quantas entregas tivemos em cada período?' });
     fireEvent.click(within(frame).getByRole('button', { name: /Ver dados/ }));
     const table = within(frame).getByRole('table');
     const cells = within(table).getAllByRole('row').slice(1).map((r) => Number((r.lastElementChild as HTMLElement).textContent));

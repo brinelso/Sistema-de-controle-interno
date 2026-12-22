@@ -3,7 +3,6 @@ import React, { useId, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, BellRing, Briefcase } from 'lucide-react';
-import { Card } from '@/components/ui/card';
 import { DashboardSection, FOCUS_RING, SectionEmpty } from '@/components/dashboards/DashboardSection';
 import { serializeDrill, type ProjetosDrill } from '@/lib/paineis/drill';
 import { serializePanelQuery, type PanelQuery } from '@/lib/paineis/params';
@@ -38,24 +37,20 @@ export function GeralView({ data, query }: { data: GeralDTO; query: PanelQuery }
   const shown = expanded ? items : items.slice(0, ATTENTION_VISIBLE);
   return (
     <div className="space-y-6">
-      <Card className="flex flex-wrap items-center justify-between gap-2 p-3 sm:p-4">
-        <p className="text-sm font-medium text-fg">Resumo do período</p>
-        <p className="text-xs text-fg-muted">{`Período: ${periodLabel}`}</p>
-      </Card>
       <IndicatorGrid indicators={data.indicators} period={data.period} />
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <div className="min-w-0 lg:col-span-2">
           <DeliveriesChart title="Quantas entregas tivemos em cada período?" series={deliveriesSeries} onSelect={(bucket) => openInProjetos({ alvo: 'entregas', bucket })} periodLabel={periodLabel} footer={<ArrowLink href={projetosHref}>Abrir Projetos</ArrowLink>} />
         </div>
         <div className="min-w-0">
-          <StatusChart title="Como estão distribuídos os projetos hoje?" onSelect={(key) => openInProjetos({ alvo: 'status', situacao: key })} distribution={statusDistribution} emptyMessage="Nenhum projeto ainda." />
+          <StatusChart title="Como estão os projetos?" onSelect={(key) => openInProjetos({ alvo: 'status', situacao: key })} distribution={statusDistribution} emptyMessage="Nenhum projeto ainda." />
         </div>
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <div className="min-w-0 lg:col-span-2">
           <DeadlineStrip title="O que vence e quando?" onSelect={(key) => openInProjetos({ alvo: 'prazo', prazo: key })} groups={data.deadlines.groups} emptyMessage="Nenhum projeto ativo." />
         </div>
-        <DashboardSection title="O que precisa de ação hoje?" icon={BellRing} description={`Atenção agora: ${items.length === 1 ? '1 item' : `${items.length} itens`} que pedem uma ação sua`} className="min-w-0">
+        <DashboardSection title={<span className="text-sm">O que precisa de ação hoje?</span>} icon={BellRing} description={`Atenção agora: ${items.length === 1 ? '1 item' : `${items.length} itens`} que pedem uma ação sua`} className="min-w-0">
           {items.length === 0 ? (
             <SectionEmpty>Nada pendente por aqui</SectionEmpty>
           ) : (

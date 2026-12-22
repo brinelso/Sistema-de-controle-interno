@@ -38,6 +38,7 @@ export function DrillDownPanel<T>({
   toRow,
   columns,
   rowKey,
+  caption = 'Projetos do recorte',
   onClose,
 }: {
   /** Rótulo do recorte (ex.: "Ganhos comerciais, 19/05/2026 a 25/05/2026"). */
@@ -50,6 +51,8 @@ export function DrillDownPanel<T>({
   /** Com colunas, o recorte vira tabela ordenável (paginada acima de 25 linhas); sem elas, lista. */
   columns?: DetailColumn<T>[];
   rowKey?: (item: T) => string;
+  /** Legenda (só leitor de tela) da tabela; padrão "Projetos do recorte". */
+  caption?: string;
   onClose: () => void;
 }) {
   const headingId = useId();
@@ -124,7 +127,7 @@ export function DrillDownPanel<T>({
               <p className="mt-2 text-sm text-fg-muted">Nenhum item neste recorte.</p>
             ) : columns ? (
               <div className="mt-2">
-                <DetailTable rows={state.data.items} columns={columns} rowKey={rowKey ?? ((item) => toRow(item).key)} caption="Projetos do recorte" />
+                <DetailTable rows={state.data.items} columns={columns} rowKey={rowKey ?? ((item) => toRow(item).key)} caption={caption} />
               </div>
             ) : (
               <ul className="mt-2 divide-y divide-border">

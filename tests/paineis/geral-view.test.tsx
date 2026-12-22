@@ -28,8 +28,7 @@ afterEach(() => {
 describe('GeralView (tarefa 13)', () => {
   it('mostra o resumo do período e os gráficos com título em forma de pergunta', () => {
     render(<GeralView data={base} query={query} />);
-    expect(screen.getByText(/^Período:/)).toBeTruthy();
-    for (const h of ['Quantas entregas tivemos em cada período?', 'Como estão distribuídos os projetos hoje?', 'O que vence e quando?', 'O que precisa de ação hoje?'])
+    for (const h of ['Quantas entregas tivemos em cada período?', 'Como estão os projetos?', 'O que vence e quando?', 'O que precisa de ação hoje?'])
       expect(screen.getByRole('heading', { name: h })).toBeTruthy();
   });
 
