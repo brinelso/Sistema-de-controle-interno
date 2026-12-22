@@ -276,6 +276,22 @@ describe('Fechamento transacional: validações e fatos de reunião', () => {
     expect(world.writes).toEqual([]);
   });
 
+  it.each([
+    ['código desconhecido', { name: 'ExecucaoError', code: 'OUTRO_CODIGO' }],
+    ['sem código', { name: 'ExecucaoError' }],
+  ])('ExecucaoError com %s vira 422 genérico sem vazar o erro interno e sem escritas', async (_n, extra) => {
+    world.at = 'rp';
+    world.card = { meetings: [reuniaoRp], documentAttachments: [pdf(1)], projectPlan: { confirmed: true, units: [] }, originalProposalValue: money('1000.00') };
+    const { createProjectFromCardPlan } = await import('@/lib/execucao/repository');
+    vi.mocked(createProjectFromCardPlan).mockImplementation((async () => { throw Object.assign(new Error('detalhe interno'), extra); }) as any);
+    const r = await mover('ganho', { finalNegotiatedValue: '1000.00' });
+    expect(r.status).toBe(422);
+    expect(r.body).toMatchObject({ code: 'PHASE_GATE_VALIDATION_FAILED' });
+    expect(r.body.error).toMatch(/não foi possível criar o projeto a partir do plano/i);
+    expect(JSON.stringify(r.body)).not.toMatch(/ExecucaoError|OUTRO_CODIGO|detalhe interno/);
+    expect(world.writes).toEqual([]);
+  });
+
   it('loadMeetingFacts lê somente reuniões visíveis e não carrega o binário do documento', async () => {
     const { loadMeetingFacts } = await import('@/lib/commercial/repository');
     const findMany = vi.fn().mockResolvedValue([{ type: 'RD', scheduledAt: T0, heldAt: T0, document: { id: 'doc1' } }]);

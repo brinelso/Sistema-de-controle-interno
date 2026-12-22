@@ -206,6 +206,8 @@ export async function moveCommercialCard(input: {
             DUPLICATE_UNIT: 'O plano do projeto contém uma unidade repetida. Corrija e confirme o plano antes de fechar o negócio.',
           };
           if (code && guidance[code]) throw new CommercialRepositoryError('PHASE_GATE_VALIDATION_FAILED', guidance[code], 422);
+          // Código desconhecido ou ausente: 422 genérico, sem expor o erro interno; a transação reverte.
+          throw new CommercialRepositoryError('PHASE_GATE_VALIDATION_FAILED', 'Não foi possível criar o projeto a partir do plano. Revise o plano e tente de novo.', 422);
         }
         throw error;
       }
