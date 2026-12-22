@@ -8,18 +8,28 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 
-const state = vi.hoisted(() => ({ profile: null as any, pathname: '/paineis', search: '' }));
+const state = vi.hoisted(() => ({
+  profile: null as any,
+  pathname: '/paineis',
+  search: '',
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(state.search),
   usePathname: () => state.pathname,
 }));
-vi.mock('next/link', () => ({ default: ({ children, ...p }: any) => <a {...p}>{children}</a> }));
-vi.mock('@/contexts/ProfileContext', () => ({ useProfile: () => ({ currentProfile: state.profile, loading: false }) }));
+vi.mock('next/link', () => ({
+  default: ({ children, ...p }: any) => <a {...p}>{children}</a>,
+}));
+vi.mock('@/contexts/ProfileContext', () => ({
+  useProfile: () => ({ currentProfile: state.profile, loading: false }),
+}));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 import { PanelNav } from '@/components/paineis/PanelNav';
 import PainelNegociosPage from '@/app/paineis/negocios/page';
+import { PanelFrame } from '@/components/paineis/PanelFrame';
+import { Gauge } from 'lucide-react';
 import PainelGeralPage from '@/app/paineis/page';
 
 const person = (over: Record<string, unknown>) => ({
@@ -32,11 +42,20 @@ const person = (over: Record<string, unknown>) => ({
   sectors: [],
   ...over,
 });
-const NEGOCIOS = person({ departmentCode: 'NEGOCIOS', departmentRole: 'ASSESSOR' });
+const NEGOCIOS = person({
+  departmentCode: 'NEGOCIOS',
+  departmentRole: 'ASSESSOR',
+});
 const MIDIAS = person({ departmentCode: 'MIDIAS', departmentRole: 'ASSESSOR' });
 
 function mockFetch(status: number, body: unknown) {
-  const fn = vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
+  const fn = vi.fn(
+    async () =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+  );
   vi.stubGlobal('fetch', fn);
   return fn;
 }
@@ -105,16 +124,54 @@ describe('páginas das visões', () => {
   it('Visão Geral: indicadores com rótulo de escopo; sem resumo comercial quando a chave está ausente', async () => {
     mockFetch(200, {
       view: 'geral',
-      period: { key: '30d', de: '2026-01-01', ate: '2026-01-30', days: 30, from: '', to: '', previous: null },
+      period: {
+        key: '30d',
+        de: '2026-01-01',
+        ate: '2026-01-30',
+        days: 30,
+        from: '',
+        to: '',
+        previous: null,
+      },
       indicators: [
-        { key: 'projetosAtivos', label: 'Projetos ativos', value: 4, scope: 'ATUAL' },
-        { key: 'projetosEntregues', label: 'Projetos entregues', value: 2, scope: 'PERIODO', previous: 1 },
+        {
+          key: 'projetosAtivos',
+          label: 'Projetos ativos',
+          value: 4,
+          scope: 'ATUAL',
+        },
+        {
+          key: 'projetosEntregues',
+          label: 'Projetos entregues',
+          value: 2,
+          scope: 'PERIODO',
+          previous: 1,
+        },
       ],
-      deadlines: { scope: 'ATUAL', groups: [{ key: 'atrasado', label: 'Atrasados', count: 1 }] },
+      deadlines: {
+        scope: 'ATUAL',
+        groups: [{ key: 'atrasado', label: 'Atrasados', count: 1 }],
+      },
       attention: { items: [] },
       charts: {
-        deliveriesSeries: { scope: 'PERIODO', agrupar: 'semana', buckets: [{ start: '2026-01-01', end: '2026-01-07', label: '01/01', count: 2 }], total: 2 },
-        statusDistribution: { scope: 'ATUAL', items: [{ key: 'em_andamento', label: 'Em andamento', count: 4 }], total: 4 },
+        deliveriesSeries: {
+          scope: 'PERIODO',
+          agrupar: 'semana',
+          buckets: [
+            {
+              start: '2026-01-01',
+              end: '2026-01-07',
+              label: '01/01',
+              count: 2,
+            },
+          ],
+          total: 2,
+        },
+        statusDistribution: {
+          scope: 'ATUAL',
+          items: [{ key: 'em_andamento', label: 'Em andamento', count: 4 }],
+          total: 4,
+        },
       },
     });
     render(<PainelGeralPage />);
@@ -129,5 +186,38 @@ describe('páginas das visões', () => {
     expect(ativos.textContent).not.toContain('Período anterior');
     expect(screen.getByText('Nada pendente por aqui')).toBeTruthy();
     expect(screen.queryByText('Resumo comercial')).toBeNull();
+  });
+});
+
+describe('PanelFrame periodInBar', () => {
+  const frame = (periodInBar?: boolean) => (
+    <PanelFrame<{ x: number }> view="geral" title="T" subtitle="S" icon={Gauge} periodInBar={periodInBar}>
+      {(data, _q, period) => (
+        <div data-testid="corpo">
+          {data.x}
+          <div data-testid="slot">{period}</div>
+        </div>
+      )}
+    </PanelFrame>
+  );
+  it('passa o período ao filho e não duplica o seletor', async () => {
+    mockFetch(200, { x: 7 });
+    render(frame(true));
+    await screen.findByTestId('corpo');
+    expect(screen.getAllByRole('combobox', { name: 'Período' })).toHaveLength(1);
+    expect(screen.getByTestId('slot').querySelector('select')).toBeTruthy();
+  });
+  it('sem a prop, mantém o seletor solto e o 3º argumento vazio', async () => {
+    mockFetch(200, { x: 7 });
+    render(frame());
+    await screen.findByTestId('corpo');
+    expect(screen.getAllByRole('combobox', { name: 'Período' })).toHaveLength(1);
+    expect(screen.getByTestId('slot').querySelector('select')).toBeNull();
+  });
+  it('403 com periodInBar segue sem seletor de período', async () => {
+    mockFetch(403, { error: 'x' });
+    render(frame(true));
+    expect(await screen.findByText('Acesso negado')).toBeTruthy();
+    expect(screen.queryByLabelText('Período')).toBeNull();
   });
 });

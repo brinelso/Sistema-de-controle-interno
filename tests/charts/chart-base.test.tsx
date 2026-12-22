@@ -143,15 +143,19 @@ describe('HorizontalBars', () => {
     expect(container.querySelectorAll('.bg-danger').length).toBe(1);
   });
 
-  it('nome completo sem truncar e barra abaixo do nome no celular (T4.5)', () => {
+  it('nome completo sem truncar, valor na linha do nome e barra abaixo (T4.5)', () => {
     const { container } = render(
       <HorizontalBars ariaLabel="Resp" items={[{ key: 'a', label: '[DEMO] Assessor de Negócios 1', value: 8 }]} />,
     );
     expect(container.querySelector('.line-clamp-2')).toBeNull();
-    const row = container.querySelector('li > div > span') as HTMLElement;
-    expect(row.className).toContain('grid-cols-[minmax(0,1fr)_auto]');
-    expect(row.className).toContain('sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto]');
-    expect((container.querySelector('[aria-hidden="true"]') as HTMLElement).className).toContain('col-span-2');
+    const label = screen.getByText('[DEMO] Assessor de Negócios 1');
+    expect(label.className).toContain('break-normal');
+    expect(label.className).toContain('[hyphens:manual]');
+    expect(label.className).not.toContain('break-words');
+    expect(label.nextElementSibling?.textContent).toBe('8');
+    expect(label.parentElement?.className).toContain('justify-between');
+    const bar = container.querySelector('[aria-hidden="true"]') as HTMLElement;
+    expect(bar.className).toContain('h-3');
   });
 });
 

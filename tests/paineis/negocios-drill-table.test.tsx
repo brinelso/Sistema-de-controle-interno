@@ -9,6 +9,20 @@ import { NegociosView } from '@/components/paineis/NegociosView';
 
 const state: { value: any } = { value: null };
 vi.mock('@/components/dashboards/useDashboard', () => ({ useDashboard: () => ({ state: state.value, reload: vi.fn() }) }));
+vi.mock('recharts', async (orig) => {
+  const actual = await orig<typeof import('recharts')>();
+  return {
+    ...actual,
+    ResponsiveContainer: ({ children }: { children: React.ReactElement }) => (
+      <div style={{ width: 800, height: 260 }}>{React.cloneElement(children, { width: 800, height: 260 })}</div>
+    ),
+  };
+});
+(globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
 vi.mock('next/link', () => ({ default: ({ children, ...p }: any) => <a {...p}>{children}</a> }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), useSearchParams: () => new URLSearchParams(''), usePathname: () => '/paineis/negocios' }));
 
@@ -29,24 +43,24 @@ describe('Negócios: recorte em tabela', () => {
     set([card(1, { serie: 'ganhos' }), card(1, { serie: 'propostas' })]);
     render(<NegociosView data={data} query={query} />);
     expect(screen.getByTestId('drill-count').textContent).toBe('2 cards');
-    expect(screen.getAllByRole('row').length).toBe(3);
+    expect(within(screen.getByRole('table', { name: /Cards do recorte/ })).getAllByRole('row').length).toBe(3);
   });
 
   it('ordena por Responsável com "Sem responsável" por último e por Data', () => {
     set([card(1, { assigneeName: null }), card(2, { assigneeName: 'Ana' }), card(3, { assigneeName: 'Bia' })]);
     render(<NegociosView data={data} query={query} />);
-    const names = () => screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[2].textContent);
+    const names = () => within(screen.getByRole('table', { name: /Cards do recorte/ })).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[2].textContent);
     fireEvent.click(screen.getByRole('button', { name: /Responsável/ }));
     expect(names()).toEqual(['Ana', 'Bia', 'Sem responsável']);
     fireEvent.click(screen.getByRole('button', { name: /Data/ }));
-    const dates = screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[4].textContent);
+    const dates = within(screen.getByRole('table', { name: /Cards do recorte/ })).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[4].textContent);
     expect(dates).toEqual(['02/05/2026', '03/05/2026', '04/05/2026']);
   });
 
   it('mais de 25 itens pagina', () => {
     set(Array.from({ length: 30 }, (_, i) => card(i + 1)));
     render(<NegociosView data={data} query={query} />);
-    expect(screen.getAllByRole('row').length).toBe(26);
+    expect(within(screen.getByRole('table', { name: /Cards do recorte/ })).getAllByRole('row').length).toBe(26);
     expect(screen.getByText('Próxima')).toBeTruthy();
   });
 

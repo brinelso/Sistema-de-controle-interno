@@ -14,6 +14,20 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(nav.search),
   usePathname: () => nav.pathname,
 }));
+vi.mock('recharts', async (orig) => {
+  const actual = await orig<typeof import('recharts')>();
+  return {
+    ...actual,
+    ResponsiveContainer: ({ children }: { children: React.ReactElement }) => (
+      <div style={{ width: 800, height: 260 }}>{React.cloneElement(children, { width: 800, height: 260 })}</div>
+    ),
+  };
+});
+(globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
 vi.mock('next/link', () => ({ default: ({ children, ...p }: any) => <a {...p}>{children}</a> }));
 vi.mock('@/contexts/ProfileContext', () => ({ useProfile: () => ({ currentProfile: null, loading: false }) }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
@@ -69,19 +83,18 @@ const kpi = (key: string) => document.querySelector(`[data-indicator="${key}"]`)
 describe('Visão Negócios', () => {
   it('escreve os valores em texto, com tabela equivalente e o rótulo de escopo de cada gráfico', async () => {
     render(<PainelNegociosPage />);
-    expect(await screen.findByRole('group', { name: 'Propostas, ganhos e perdas' })).toBeTruthy();
-    // valor da coluna em texto (aria-label do botão) e tabela sr-only com os mesmos números
-    expect(screen.getByRole('button', { name: 'Ganhos comerciais, 19/05: 2' })).toBeTruthy();
-    // os três totais ficam no cabeçalho, na ordem fixa
-    const frame = screen.getByRole('region', { name: 'Quantas propostas, ganhos e perdas tivemos em cada período?' });
-    expect(Array.from(frame.querySelectorAll('header ~ div > p')).map((p) => p.textContent)).toEqual(['5Propostas concluídas', '2Ganhos comerciais', '1Perdas']);
-    fireEvent.click(within(frame).getByRole('button', { name: 'Ver dados' }));
-    const table = screen.getByRole('table', { name: /Quantas propostas, ganhos e perdas tivemos em cada período\?\. No período/ });
-    const rows = within(table).getAllByRole('row').slice(1).map((r) => Array.from(r.querySelectorAll('th,td')).map((c) => c.textContent));
+    const frame = await screen.findByRole('region', { name: 'Como ganhos e perdas evoluem?' });
+    expect(frame.querySelector('.recharts-surface')).toBeTruthy();
+    expect(within(frame).getByText(/Por semana · 3 semanas/)).toBeTruthy();
+    // valor em texto (aria-label do botão da tabela) e os totais no cabeçalho do card
+    expect(screen.getByRole('button', { name: '2 ganhos comerciais em Semana de 19/05 a 25/05/2026' })).toBeTruthy();
+    expect(frame.textContent).toContain('5 propostas concluídas');
+    const table = screen.getByRole('table', { name: /Ganhos e perdas por semana/ });
+    const rows = within(table).getAllByRole('row').slice(1, -1).map((r) => Array.from(r.querySelectorAll('th,td')).map((c) => c.textContent));
     expect(rows).toEqual([
-      ['19/05 (19/05/2026 a 25/05/2026)', '3', '2', '0'],
-      ['26/05 (26/05/2026 a 01/06/2026)', '0', '0', '0'],
-      ['02/06 (02/06/2026 a 08/06/2026)', '2', '0', '1'],
+      ['Semana de 19/05 a 25/05/2026', '3', '2', '0'],
+      ['Semana de 26/05 a 01/06/2026', '0', '0', '0'],
+      ['Semana de 02/06 a 08/06/2026', '2', '0', '1'],
     ]);
     // a soma de cada coluna da tabela é o total do cabeçalho
     expect([1, 2, 3].map((c) => rows.reduce((a, r) => a + Number(r[c]), 0))).toEqual([5, 2, 1]);
@@ -114,7 +127,7 @@ describe('Visão Negócios', () => {
   it('clicar numa coluna grava a seleção na URL (push) e preserva os filtros ativos', async () => {
     nav.search = 'resp=u1&periodo=7d';
     render(<PainelNegociosPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Ganhos comerciais, 19/05: 2' }));
+    fireEvent.click(await screen.findByRole('button', { name: '2 ganhos comerciais em Semana de 19/05 a 25/05/2026' }));
     expect(nav.push).toHaveBeenCalledTimes(1);
     const href = nav.push.mock.calls[0][0] as string;
     const sp = new URL(href, 'http://x').searchParams;
@@ -159,16 +172,12 @@ describe('Visão Negócios', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Reunião marcada 4' }));
     expect(nav.push.mock.calls[0][0]).toBe('/paineis/negocios?fase=rd');
   });
-  it('seletor Semana/Mês grava `agrupar` e descarta a seleção; teclado move o foco entre colunas', async () => {
+  it('seletor Semana/Mês grava `agrupar` e descarta a seleção', async () => {
     nav.search = 'serie=perdas&bucket=2026-06-02';
     render(<PainelNegociosPage />);
     await screen.findByRole('region', { name: /Perdas/ });
     fireEvent.click(screen.getByRole('button', { name: 'Mês' }));
     expect(nav.replace.mock.calls[0][0]).toBe('/paineis/negocios?agrupar=mes');
-    const first = screen.getByRole('button', { name: 'Propostas concluídas, 19/05: 3' });
-    first.focus();
-    fireEvent.keyDown(first.closest('[role="group"]') as HTMLElement, { key: 'ArrowRight' });
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ganhos comerciais, 19/05: 2' }));
   });
   it('chips dos filtros ativos com remover e "Limpar filtros" (mantém o período)', async () => {
     nav.search = 'periodo=7d&resp=u1&origem=GOOGLE&agrupar=mes';
@@ -183,13 +192,13 @@ describe('Visão Negócios', () => {
   });
   it('indicador "Propostas em aberto": "Situação atual" sempre; "Com filtros aplicados" só com filtro de resp, etapa ou origem', async () => {
     const view = render(<PainelNegociosPage />);
-    await screen.findByRole('group', { name: 'Propostas, ganhos e perdas' });
+    await screen.findByRole('region', { name: 'Como ganhos e perdas evoluem?' });
     expect(within(kpi('propostasAbertas')).getByText('Situação atual')).toBeTruthy();
     expect(screen.queryByText('Com filtros aplicados')).toBeNull();
     view.unmount();
     bodies['/api/paineis/negocios'] = () => json(200, { ...NEGOCIOS, appliedFilters: ['resp'] });
     render(<PainelNegociosPage />);
-    await screen.findByRole('group', { name: 'Propostas, ganhos e perdas' });
+    await screen.findByRole('region', { name: 'Como ganhos e perdas evoluem?' });
     expect(within(kpi('propostasAbertas')).getByText('Situação atual')).toBeTruthy();
     expect(screen.getAllByText('Com filtros aplicados')).toHaveLength(1);
     expect(screen.getByTestId('open-proposals-filtered').textContent).toContain('Propostas em aberto');
@@ -339,9 +348,10 @@ describe('Visão Negócios: gráficos refinados (Lote 4)', () => {
     bodies['/api/paineis/negocios'] = () =>
       json(200, { ...NEGOCIOS, groupedSeries: { ...NEGOCIOS.groupedSeries, buckets, totals: { propostas: 0, ganhos: 0, perdas: 0 } } });
     render(<PainelNegociosPage />);
-    const frame = await screen.findByRole('region', { name: 'Quantas propostas, ganhos e perdas tivemos em cada período?' });
-    expect(Array.from(frame.querySelectorAll('header ~ div > p')).map((p) => p.textContent)).toEqual(['0Propostas concluídas', '0Ganhos comerciais', '0Perdas', 'Nenhum evento no período.']);
-    expect(within(frame).queryAllByRole('button', { name: /^(Propostas concluídas|Ganhos comerciais|Perdas), \d\d\/\d\d: / })).toHaveLength(0);
+    const frame = await screen.findByRole('region', { name: 'Como ganhos e perdas evoluem?' });
+    expect(frame.textContent).toContain('0 propostas concluídas');
+    expect(within(frame).getByText('Nenhum evento no período.')).toBeTruthy();
+    expect(screen.queryAllByRole('button', { name: /^\d+ (ganhos comerciais|perdas|propostas concluídas) em / })).toHaveLength(0);
     expect(screen.queryByText(/Indisponível/)).toBeNull();
   });
   it('comparação identifica o período atual e o anterior', async () => {

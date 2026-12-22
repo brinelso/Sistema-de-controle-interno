@@ -34,14 +34,16 @@ export function HorizontalBars({
     <ul aria-label={ariaLabel} className="space-y-1.5">
       {items.map((it) => {
         const row = (
-          <span className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-left sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto]">
-            <span className="break-words text-sm text-fg">{it.label}</span>
-            <span className="order-3 col-span-2 block h-4 sm:order-none sm:col-span-1" aria-hidden="true">
+          <span className="block w-full text-left">
+            <span className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 text-sm text-fg break-normal [hyphens:manual]">{it.label}</span>
+              <span className="shrink-0 text-sm font-medium tabular-nums text-fg">{fmtInt(it.value)}</span>
+            </span>
+            <span className="mt-1 block h-3" aria-hidden="true">
               {it.value > 0 && (
                 <span className={`block h-full rounded-r-sm ${SOLID_BG[it.highlight ? highlightTone : tone]}`} style={{ width: `${(it.value / scale) * 100}%` }} />
               )}
             </span>
-            <span className="order-2 min-w-8 text-right sm:order-none text-sm font-medium tabular-nums text-fg">{fmtInt(it.value)}</span>
           </span>
         );
         const cls = `block w-full rounded-control px-1 py-1 hover:bg-surface-hover aria-pressed:bg-primary-subtle ${FOCUS}`;

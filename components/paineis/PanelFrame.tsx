@@ -9,6 +9,7 @@ import { DashboardShell } from '@/components/dashboards/DashboardShell';
 import { DashboardDenied, DashboardNotFound } from '@/components/dashboards/DashboardStates';
 import { useDashboard } from '@/components/dashboards/useDashboard';
 import type { PanelQuery, PanelView } from '@/lib/paineis/params';
+import { FilterBar } from './FilterBar';
 import { PeriodControls } from './PeriodControls';
 import { usePanelQuery } from './usePanelQuery';
 /**
@@ -22,13 +23,16 @@ export function PanelFrame<T>({
   title,
   subtitle,
   icon,
+  periodInBar = false,
   children,
 }: {
   view: PanelView;
   title: string;
   subtitle: string;
   icon: LucideIcon;
-  children: (data: T, query: PanelQuery) => React.ReactNode;
+  /** Com `true`, o período vai para a barra única de filtros da visão (3º argumento de `children`). */
+  periodInBar?: boolean;
+  children: (data: T, query: PanelQuery, period: React.ReactNode) => React.ReactNode;
 }) {
   const { query, error, dataUrl, setRange, clearHref } = usePanelQuery(view);
   const { state, reload } = useDashboard<T>(dataUrl);
@@ -36,6 +40,8 @@ export function PanelFrame<T>({
   useEffect(() => {
     if (state.status === 'ok') last.current = state.data;
   }, [state]);
+  const period: React.ReactNode = periodInBar && query ? <PeriodControls compact range={query.range} onChange={setRange} /> : null;
+  const barOnly = periodInBar && query ? <FilterBar period={period} chips={[]} onRemove={() => {}} onClear={() => {}} /> : null;
   let body: React.ReactNode;
   if (error || !query) {
     body = (
@@ -58,14 +64,15 @@ export function PanelFrame<T>({
             Atualizando
           </p>
         ) : null}
-        <div className={loading ? 'opacity-60 transition-opacity' : undefined}>{children(shown, query)}</div>
+        <div className={loading ? 'opacity-60 transition-opacity' : undefined}>{children(shown, query, period)}</div>
       </div>
     );
   } else if (state.status === 'loading') {
     body = (
       <div role="status" aria-label="Carregando painel" className="space-y-4">
         <span className="sr-only">Carregando…</span>
-        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
+        {barOnly}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
             <Card key={i} className="space-y-3 p-4">
               <Skeleton className="h-3 w-24" />
@@ -88,20 +95,25 @@ export function PanelFrame<T>({
     body = <DashboardNotFound />;
   } else {
     body = (
-      <ErrorState
-        title="Erro ao carregar o painel"
-        description={state.message}
-        action={
-          <Button icon={RotateCcw} onClick={reload} className="mt-2">
-            Tentar de novo
-          </Button>
-        }
-      />
+      <>
+        {barOnly}
+        <ErrorState
+          title="Erro ao carregar o painel"
+          description={state.message}
+          action={
+            <Button icon={RotateCcw} onClick={reload} className="mt-2">
+              Tentar de novo
+            </Button>
+          }
+        />
+      </>
     );
   }
   return (
     <DashboardShell title={title} subtitle={subtitle} icon={icon} showPeriod={false}>
-      {query && state.status !== 'denied' && state.status !== 'notFound' ? <PeriodControls range={query.range} onChange={setRange} /> : null}
+      {!periodInBar && query && state.status !== 'denied' && state.status !== 'notFound' ? (
+        <PeriodControls range={query.range} onChange={setRange} />
+      ) : null}
       {body}
     </DashboardShell>
   );
