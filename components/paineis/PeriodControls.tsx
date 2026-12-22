@@ -2,6 +2,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import { CalendarRange } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/card';
 import { DateInput, Select } from '@/components/ui/Input';
 import { customRangeError, type AnalysisPeriodKey } from '@/lib/dashboards/period';
 import type { RangeParams } from '@/lib/paineis/params';
@@ -43,7 +44,7 @@ export function PeriodControls({ range, onChange }: { range: RangeParams; onChan
     onChange({ ...range, comparar: checked });
   };
   return (
-    <div role="group" aria-label="Período" className="flex flex-wrap items-end gap-3 rounded-card border border-border bg-surface-raised p-3">
+    <Card role="group" aria-label="Período" className="flex flex-wrap items-end gap-x-4 gap-y-3 p-3">
       <div className="flex flex-col gap-1">
         <label htmlFor={`${id}-periodo`} className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
           <CalendarRange className="h-3.5 w-3.5 text-primary-soft" aria-hidden="true" />
@@ -96,6 +97,6 @@ export function PeriodControls({ range, onChange }: { range: RangeParams; onChan
           {error}
         </p>
       ) : null}
-    </div>
+    </Card>
   );
 }

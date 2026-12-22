@@ -97,6 +97,19 @@ describe('ChartFrame', () => {
     expect(screen.queryByRole('region', { name: 'Dados de Entregas por período' })).toBeNull();
     expect(document.activeElement).toBe(btn);
   });
+  it('usa a primitiva Card como contêiner, ligado ao título por aria-labelledby', () => {
+    render(
+      <ChartFrame title="Entregas por período" scope="PERIODO" periodLabel="Últimos 30 dias" dataTable={table}>
+        <p>grafico</p>
+      </ChartFrame>,
+    );
+    const h = screen.getByRole('heading', { name: 'Entregas por período' });
+    const section = screen.getByRole('region', { name: 'Entregas por período' });
+    const box = section.firstElementChild as HTMLElement;
+    expect(box.className).toContain('rounded-card');
+    expect(box.className).toContain('bg-surface-raised');
+    expect(section.getAttribute('aria-labelledby')).toBe(h.id);
+  });
   it('Escape fecha e devolve o foco', () => {
     render(
       <ChartFrame title="T" scope="ATUAL" dataTable={table}>

@@ -2,9 +2,11 @@
 import React, { useEffect, useRef } from 'react';
 import { Loader2, RotateCcw, type LucideIcon } from 'lucide-react';
 import { Button, ButtonLink } from '@/components/ui/Button';
+import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/Display';
 import { DashboardShell } from '@/components/dashboards/DashboardShell';
-import { DashboardDenied, DashboardLoading, DashboardNotFound } from '@/components/dashboards/DashboardStates';
+import { DashboardDenied, DashboardNotFound } from '@/components/dashboards/DashboardStates';
 import { useDashboard } from '@/components/dashboards/useDashboard';
 import type { PanelQuery, PanelView } from '@/lib/paineis/params';
 import { PeriodControls } from './PeriodControls';
@@ -60,7 +62,26 @@ export function PanelFrame<T>({
       </div>
     );
   } else if (state.status === 'loading') {
-    body = <DashboardLoading />;
+    body = (
+      <div role="status" aria-label="Carregando painel" className="space-y-4">
+        <span className="sr-only">Carregando…</span>
+        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Card key={i} className="space-y-3 p-4">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-8 w-16" />
+            </Card>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {[0, 1].map((i) => (
+            <Card key={i} className="p-4">
+              <Skeleton className="h-48 w-full" />
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
   } else if (state.status === 'denied') {
     body = <DashboardDenied />;
   } else if (state.status === 'notFound') {
