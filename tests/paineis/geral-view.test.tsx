@@ -11,6 +11,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next/link', () => ({ default: ({ children, ...p }: any) => <a {...p}>{children}</a> }));
 import { GeralView } from '@/components/paineis/GeralView';
+import { PeriodControls } from '@/components/paineis/PeriodControls';
 import { parsePanelQuery } from '@/lib/paineis/params';
 
 const query = (() => {
@@ -65,5 +66,38 @@ describe('GeralView (tarefa 13)', () => {
     const u = new URL(nav.push.mock.calls[0][0], 'http://x');
     expect(u.pathname).toBe('/paineis/projetos');
     expect(u.searchParams.get('ver')).toBe('entregas:2026-05-19');
+  });
+
+  it('as pendências ficam na mesma linha do gráfico de entregas, antes de "Como estão os projetos?"', () => {
+    render(<GeralView data={base} query={query} period={<PeriodControls compact range={query.range} onChange={() => {}} />} />);
+    const h = (n: string) => screen.getByRole('heading', { name: n });
+    const entregas = h('Quantas entregas tivemos em cada período?');
+    const atencao = h('O que precisa de ação hoje?');
+    const estado = h('Como estão os projetos?');
+    const row = entregas.closest('.lg\\:grid-cols-3');
+    expect(row).toBeTruthy();
+    expect(row!.contains(atencao)).toBe(true);
+    expect(row!.contains(estado)).toBe(false);
+    expect(entregas.compareDocumentPosition(atencao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(atencao.compareDocumentPosition(estado) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('o período fica numa barra compacta "Filtros" e não há botão "Filtros"', () => {
+    render(<GeralView data={base} query={query} period={<PeriodControls compact range={query.range} onChange={() => {}} />} />);
+    const bar = document.querySelector('section[aria-label="Filtros"]') as HTMLElement;
+    expect(bar).toBeTruthy();
+    expect(within(bar).getAllByRole('combobox').length + within(bar).queryAllByRole('button').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /^Filtros/ })).toBeNull();
+  });
+
+  it('atalho só no celular logo depois dos indicadores, com a contagem real, aponta para a lista e leva o foco', () => {
+    render(<GeralView data={{ ...base, attention: { items: many } }} query={query} />);
+    const a = screen.getByRole('link', { name: /O que precisa de ação hoje\? · 9 itens/ });
+    expect(a.getAttribute('href')).toBe('#atencao');
+    expect(a.className).toContain('lg:hidden');
+    const grafico = screen.getByRole('heading', { name: 'Quantas entregas tivemos em cada período?' });
+    expect(a.compareDocumentPosition(grafico) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(a);
+    expect(document.activeElement?.id).toBe('atencao');
   });
 });

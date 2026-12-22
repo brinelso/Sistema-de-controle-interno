@@ -16,8 +16,8 @@ export default function PainelGeralPage() {
         </DashboardShell>
       }
     >
-      <PanelFrame<GeralDTO> view="geral" title="Visão geral" subtitle="Projetos e o que precisa da sua atenção" icon={LayoutDashboard}>
-        {(data, query) => <GeralView data={data} query={query} />}
+      <PanelFrame<GeralDTO> view="geral" title="Visão geral" subtitle="Projetos e o que precisa da sua atenção" icon={LayoutDashboard} periodInBar>
+        {(data, query, period) => <GeralView data={data} query={query} period={period} />}
       </PanelFrame>
     </Suspense>
   );
