@@ -192,7 +192,7 @@ export function ProjetosView({ data, query }: { data: ProjetosDTO; query: PanelQ
       />
       {data.detail ? (
         <DashboardSection title="Detalhe dos seus projetos" icon={ClipboardList} description="Só dos projetos que você pode ver em detalhe" className="min-w-0">
-          <ul className="grid grid-cols-1 gap-3">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <li>
               <StatCard label="Etapas atrasadas" value={formatInt(data.detail.lateStages)} tone="danger" hint={SCOPE_LABEL.ATUAL} className="h-full" />
             </li>
