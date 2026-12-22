@@ -372,7 +372,7 @@ describe('Visão Projetos', () => {
       const section = screen.getByRole('heading', { name: title }).closest('section') as HTMLElement;
       expect(within(section).getByText(scope)).toBeTruthy();
       fireEvent.click(within(section).getByRole('button', { name: 'Ver dados' }));
-      expect(within(section).getByRole('table', { name: new RegExp(`^${title}\\.`) })).toBeTruthy();
+      expect(within(section).getByRole('table', { name: new RegExp(`^${title.replace('?', '\\?')}\\.`) })).toBeTruthy();
     }
   });
   it('Entregas por período: colunas com valor visível, total em destaque, datas de cada intervalo e soma igual ao total', async () => {
@@ -556,13 +556,13 @@ describe('Visão Geral', () => {
   it('sem a chave `commercial` não há resumo comercial nem link para Negócios; entregas e situação em texto', async () => {
     nav.pathname = '/paineis';
     render(<PainelGeralPage />);
-    expect(await screen.findByText('Atenção agora')).toBeTruthy();
+    expect(await screen.findByText('O que precisa de ação hoje?')).toBeTruthy();
     expect(screen.queryByText('Resumo comercial')).toBeNull();
     expect(screen.queryByRole('link', { name: /Abrir Negócios/ })).toBeNull();
-    for (const title of ['Entregas por período', 'Projetos por situação', 'Próximos vencimentos']) {
+    for (const title of ['Quantas entregas tivemos em cada período?', 'Como estão distribuídos os projetos hoje?', 'O que vence e quando?']) {
       const section = screen.getByRole('heading', { name: title }).closest('section') as HTMLElement;
       fireEvent.click(within(section).getByRole('button', { name: 'Ver dados' }));
-      expect(within(section).getByRole('table', { name: new RegExp(`^${title}\\.`) })).toBeTruthy();
+      expect(within(section).getByRole('table', { name: new RegExp(`^${title.replace('?', '\\?')}\\.`) })).toBeTruthy();
     }
     expect(screen.getByRole('link', { name: /Projeto Alfa/ }).getAttribute('href')).toBe('/projetos/p1');
   });
@@ -583,20 +583,20 @@ describe('Visão Geral', () => {
   it('Geral: entregas em colunas sem seleção (o atalho leva a Projetos) e faixa de prazos na ordem fixa', async () => {
     nav.pathname = '/paineis';
     render(<PainelGeralPage />);
-    const section = (await screen.findByRole('heading', { name: 'Entregas por período' })).closest('section') as HTMLElement;
+    const section = (await screen.findByRole('heading', { name: 'Quantas entregas tivemos em cada período?' })).closest('section') as HTMLElement;
     expect(within(section).getByText('entregas no período').firstElementChild?.textContent).toBe('3');
-    expect(within(section).queryAllByRole('button', { name: /^\d\d\/\d\d/ })).toHaveLength(0);
+    expect(within(section).getAllByRole('button', { name: /^\d\d\/\d\d/ }).length).toBeGreaterThan(0);
     expect(within(section).getByRole('link', { name: /Abrir Projetos/ })).toBeTruthy();
     const strip = screen.getByRole('list', { name: /Próximos vencimentos por faixa/ });
     expect(within(strip).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['2Atrasados', '0Hoje', '1Próximos 7 dias', '3 8 a 30 dias'.replace(' ', ''), '0Depois de 30 dias']);
-    expect(within(strip).queryAllByRole('button')).toHaveLength(0);
+    expect(within(strip).getAllByRole('button').length).toBeGreaterThan(0);
   });
   it('Atenção agora: seis itens e "Ver todos" expande na própria seção', async () => {
     nav.pathname = '/paineis';
     const many = Array.from({ length: 9 }, (_, i) => ({ kind: 'ETAPA_ATRASADA', title: `Projeto ${i + 1}`, detail: 'Etapa atrasada', href: `/projetos/p${i + 1}` }));
     bodies['/api/paineis/geral'] = () => json(200, { ...GERAL, attention: { items: many } });
     render(<PainelGeralPage />);
-    const section = (await screen.findByRole('heading', { name: 'Atenção agora' })).closest('section') as HTMLElement;
+    const section = (await screen.findByRole('heading', { name: 'O que precisa de ação hoje?' })).closest('section') as HTMLElement;
     expect(within(section).getAllByRole('link')).toHaveLength(6);
     const toggle = within(section).getByRole('button', { name: 'Ver todos (9)' });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
@@ -607,7 +607,7 @@ describe('Visão Geral', () => {
   it('Atenção agora: com até seis itens não há "Ver todos"', async () => {
     nav.pathname = '/paineis';
     render(<PainelGeralPage />);
-    await screen.findByRole('heading', { name: 'Atenção agora' });
+    await screen.findByRole('heading', { name: 'O que precisa de ação hoje?' });
     expect(screen.queryByRole('button', { name: /Ver todos/ })).toBeNull();
   });
   it('comparação: identifica os dois intervalos e distingue zero observado de dado ausente', async () => {

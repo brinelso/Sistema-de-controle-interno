@@ -27,7 +27,9 @@ export function DeliveriesChart({
   selectedKey,
   onSelect,
   footer,
+  title = 'Entregas por período',
 }: {
+  title?: string;
   series: DeliveriesSeriesDTO;
   periodLabel: string;
   selectedKey?: string | null;
@@ -43,7 +45,7 @@ export function DeliveriesChart({
   };
   return (
     <ChartFrame
-      title="Entregas por período"
+      title={title}
       scope="PERIODO"
       periodLabel={periodLabel}
       total={{ value: series.total, label: deliveriesTotalLabel(series.total) }}
@@ -78,7 +80,9 @@ export function StatusChart({
   selectedKey,
   onSelect,
   emptyMessage,
+  title = 'Projetos por situação',
 }: {
+  title?: string;
   distribution: StatusDistributionDTO;
   selectedKey?: string | null;
   onSelect?: (key: StatusDistributionDTO['items'][number]['key']) => void;
@@ -90,7 +94,7 @@ export function StatusChart({
     rows: distribution.items.map((i) => ({ key: i.key, cells: [STATUS_LABEL[i.key], i.count] })),
   };
   return (
-    <ChartFrame title="Projetos por situação" scope="ATUAL" total={{ value: total, label: total === 1 ? 'projeto' : 'projetos' }} dataTable={dataTable}>
+    <ChartFrame title={title} scope="ATUAL" total={{ value: total, label: total === 1 ? 'projeto' : 'projetos' }} dataTable={dataTable}>
       {total === 0 ? (
         <SectionEmpty>{emptyMessage}</SectionEmpty>
       ) : (
@@ -124,7 +128,9 @@ export function DeadlineStrip({
   selectedKey,
   onSelect,
   emptyMessage,
+  title = 'Próximos vencimentos',
 }: {
+  title?: string;
   groups: DeadlineBucketsDTO['groups'];
   selectedKey?: string | null;
   onSelect?: (key: Prazo) => void;
@@ -138,7 +144,7 @@ export function DeadlineStrip({
   };
   return (
     <ChartFrame
-      title="Próximos vencimentos"
+      title={title}
       scope="ATUAL"
       total={{ value: total, label: total === 1 ? 'projeto ativo com prazo' : 'projetos ativos com prazo' }}
       dataTable={dataTable}
