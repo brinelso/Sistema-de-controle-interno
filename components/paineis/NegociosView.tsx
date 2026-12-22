@@ -305,7 +305,7 @@ export function NegociosView({ data, query, period }: { data: NegociosDTO; query
           <VolumeBars title="Quem trabalha mais leads?" noun="Responsável" volume={data.leadsByAssignee} periodLabel={periodLabel} empty="Nenhum lead no período." />
         </div>
         <DashboardSection
-          title={<span className="text-sm">Quanto dos leads converte?</span>}
+          title={<span className="text-sm">Qual é a taxa de conversão dos Cards?</span>}
           icon={Percent}
           description={`${SCOPE_LABEL.PERIODO}: coorte de cards criados em ${periodLabel}`}
           className="min-w-0"

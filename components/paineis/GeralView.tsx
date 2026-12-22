@@ -60,7 +60,7 @@ export function GeralView({ data, query, period }: { data: GeralDTO; query: Pane
         <div className="min-w-0 lg:col-span-2">
           <DeliveriesChart title="Quantas entregas tivemos em cada período?" series={deliveriesSeries} onSelect={(bucket) => openInProjetos({ alvo: 'entregas', bucket })} periodLabel={periodLabel} footer={<ArrowLink href={projetosHref}>Abrir Projetos</ArrowLink>} />
         </div>
-        <div id="atencao" tabIndex={-1} className="min-w-0 scroll-mt-4 focus-visible:outline-none">
+        <div id="atencao" tabIndex={-1} className="min-w-0 scroll-mt-4 rounded-card focus:outline-none focus:ring-2 focus:ring-focus focus:ring-offset-2 focus:ring-offset-surface">
         <DashboardSection title={<span className="text-sm">O que precisa de ação hoje?</span>} icon={BellRing} description={`Atenção agora: ${items.length === 1 ? '1 item' : `${items.length} itens`} que pedem uma ação sua`} className="min-w-0">
           {items.length === 0 ? (
             <SectionEmpty>Nada pendente por aqui</SectionEmpty>

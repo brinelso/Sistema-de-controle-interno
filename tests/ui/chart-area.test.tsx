@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, waitFor } from '@testing-library/react';
 
 vi.mock('recharts', async (orig) => {
   const actual = await orig<typeof import('recharts')>();
@@ -49,5 +49,17 @@ describe('AreaTrend', () => {
     const css = container.querySelector('style')?.innerHTML ?? '';
     expect(css).toContain('.dark [data-chart=');
     expect(css).toContain('--color-ganhos');
+    const curves = Array.from(container.querySelectorAll('path.recharts-area-curve'));
+    expect(curves.length).toBe(2);
+    curves.forEach((c) => expect(c.getAttribute('d')).not.toMatch(/C/));
+  });
+
+  it('cada série tem um ponto visível por bucket (os valores são agregados)', async () => {
+    const { container } = render(<AreaTrend ariaLabel="Ganhos e perdas" summary="x" points={points} series={series} />);
+    await waitFor(() => {
+      const areas = Array.from(container.querySelectorAll('.recharts-area'));
+      expect(areas.length).toBe(2);
+      areas.forEach((a) => expect(a.querySelectorAll('.recharts-area-dot').length).toBe(points.length));
+    }, { timeout: 5000 });
   });
 });

@@ -101,11 +101,12 @@ export function AreaTrend({
             <Area
               key={s.key}
               dataKey={s.key}
-              type="monotone"
+              type="linear"
               strokeWidth={2}
               fill={`url(#${uid}-fill-${s.key})`}
               stroke={`var(--color-${s.key})`}
-              dot={points.length < 3}
+              dot={{ r: 3, strokeWidth: 2, fill: `var(--color-${s.key})`, stroke: 'rgb(var(--surface-raised))' }}
+              activeDot={{ r: 5 }}
             />
           ))}
           <ChartLegend content={<ChartLegendContent />} />

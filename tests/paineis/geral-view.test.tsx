@@ -99,5 +99,9 @@ describe('GeralView (tarefa 13)', () => {
     expect(a.compareDocumentPosition(grafico) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(a);
     expect(document.activeElement?.id).toBe('atencao');
+    const alvo = document.getElementById('atencao')!;
+    expect(alvo.className).toContain('focus:ring-2');
+    expect(alvo.className).toContain('focus:ring-focus');
+    expect(alvo.className).not.toContain('focus-visible:outline-none');
   });
 });

@@ -115,6 +115,8 @@ describe('Visão Negócios', () => {
       json(200, { ...NEGOCIOS, leadsByOrigin: null, unavailable: { leadsByOrigin: 'Indisponível: nenhum lead tem origem registrada.' } });
     render(<PainelNegociosPage />);
     expect((await screen.findByTestId('conversion-value')).textContent).toBe('25% · 2 de 8 cards');
+    expect(screen.getByRole('heading', { name: 'Qual é a taxa de conversão dos Cards?' })).toBeTruthy();
+    expect(screen.queryByText('Quanto dos leads converte?')).toBeNull();
     expect(screen.getByText(/Cards criados de 19\/05\/2026 a 15\/06\/2026/)).toBeTruthy();
     expect(screen.getByText('Indisponível: nenhum lead tem origem registrada.')).toBeTruthy();
   });
