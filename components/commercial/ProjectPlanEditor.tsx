@@ -204,14 +204,17 @@ function ProjectPlanEditorContent({ cardId, readOnly = false, suggestions = [], 
               {editable ? (
                 <div className="grid gap-2 sm:grid-cols-[2rem_minmax(0,1fr)_6rem_9rem_auto] sm:items-center">
                   <span className="text-xs font-semibold text-fg-muted" aria-hidden="true">{index + 1}.</span>
+                  <div className="min-w-0 space-y-1"><span className="text-xs text-fg-muted sm:sr-only">Unidade</span>
                   <Select aria-label={`Unidade da etapa ${index + 1}`} invalid={isRepeated} value={unit.unitCode} disabled={saving}
                     onChange={(event) => patchUnit(index, { unitCode: event.target.value, source: 'MANUAL' })}>
                     <option value="">Selecione uma unidade</option>
                     {units.map((option) => <option key={option.code} value={option.code}>{option.name}</option>)}
-                  </Select>
+                  </Select></div>
+                  <div className="min-w-0 space-y-1"><span className="text-xs text-fg-muted sm:sr-only">Pessoas</span>
                   <Input aria-label={`Pessoas planejadas: ${name}`} type="number" min={1} value={unit.plannedSize ?? ''} placeholder="Pessoas" disabled={saving}
-                    onChange={(event) => patchUnit(index, { plannedSize: event.target.value ? Number(event.target.value) : undefined })} />
-                  <DateInput aria-label={`Prazo da unidade: ${name}`} value={unit.dueDate ?? ''} disabled={saving} onChange={(event) => patchUnit(index, { dueDate: event.target.value || undefined })} />
+                    onChange={(event) => patchUnit(index, { plannedSize: event.target.value ? Number(event.target.value) : undefined })} /></div>
+                  <div className="min-w-0 space-y-1"><span className="text-xs text-fg-muted sm:sr-only">Prazo</span>
+                  <DateInput aria-label={`Prazo da unidade: ${name}`} value={unit.dueDate ?? ''} disabled={saving} onChange={(event) => patchUnit(index, { dueDate: event.target.value || undefined })} /></div>
                   <div className="flex gap-1">
                     <Button variant="ghost" size="sm" icon={ArrowUp} aria-label={`Mover para cima: ${name}`} disabled={saving || index === 0} onClick={() => move(index, -1)} />
                     <Button variant="ghost" size="sm" icon={ArrowDown} aria-label={`Mover para baixo: ${name}`} disabled={saving || index === planUnits.length - 1} onClick={() => move(index, 1)} />

@@ -33,6 +33,15 @@ function setup(opts: { who?: any; plan?: any; events?: any[]; patch?: () => Resp
 const unitOrder = () => screen.getAllByLabelText(/^Unidade da etapa/).map((el) => (el as HTMLSelectElement).value);
 
 describe('ProjectPlanEditor', () => {
+  it('mostra rótulos visíveis abaixo de sm em cada unidade (Unidade, Pessoas, Prazo)', async () => {
+    setup();
+    await screen.findByLabelText('Unidade da etapa 1');
+    for (const text of ['Unidade', 'Pessoas', 'Prazo']) {
+      const els = screen.getAllByText(text, { selector: 'span' });
+      expect(els).toHaveLength(2);
+      for (const el of els) { expect(el.classList.contains('sm:sr-only')).toBe(true); expect(el.classList.contains('sr-only')).toBe(false); }
+    }
+  });
   it('lista as unidades vindas de /api/units e reordena pelos botões, que são botões reais (teclado)', async () => {
     const { patches } = setup();
     await screen.findByLabelText('Unidade da etapa 1');
