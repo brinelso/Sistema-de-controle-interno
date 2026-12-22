@@ -101,7 +101,7 @@ export function PanelFrame<T>({
   }
   return (
     <DashboardShell title={title} subtitle={subtitle} icon={icon} showPeriod={false}>
-      {query ? <PeriodControls range={query.range} onChange={setRange} /> : null}
+      {query && state.status !== 'denied' && state.status !== 'notFound' ? <PeriodControls range={query.range} onChange={setRange} /> : null}
       {body}
     </DashboardShell>
   );

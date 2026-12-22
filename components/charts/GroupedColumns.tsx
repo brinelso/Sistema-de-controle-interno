@@ -23,7 +23,6 @@ export interface GroupedSelection {
 
 const PLOT_H = 'h-44';
 /** Largura mínima de cada grupo, em px: três colunas no computador, uma no celular. */
-const GROUP_W_WIDE = 88;
 const GROUP_W_NARROW = 48;
 
 /** `true` em telas abaixo de 640 px (sem `matchMedia`, como no servidor, vale `false`). */
@@ -75,7 +74,9 @@ export function GroupedColumns({
   // Escala única: o maior valor entre TODAS as séries, mesmo quando só uma está visível.
   const maxValue = buckets.reduce((m, b) => series.reduce((mm, s) => Math.max(mm, b.values[s.key] ?? 0), m), 0);
   const { ticks, max } = niceIntegerTicks(maxValue);
-  const groupW = narrow ? GROUP_W_NARROW : GROUP_W_WIDE;
+  const wide = !narrow && buckets.length > 8;
+  // Desktop: os grupos dividem a largura disponível (flex-1); só no celular há largura mínima e rolagem.
+  const minStripW = narrow ? buckets.length * GROUP_W_NARROW : undefined;
   const isSelected = (serie: string | undefined, bucket: string) =>
     selected !== null && selected.bucket === bucket && selected.serie === serie;
 
@@ -135,7 +136,7 @@ export function GroupedColumns({
           onKeyDown={onKeyDown}
           className={`min-w-0 flex-1 overflow-x-auto overscroll-x-contain rounded-control pb-1 pt-6 ${FOCUS}`}
         >
-          <div className="relative" style={{ minWidth: buckets.length * groupW }}>
+          <div className="relative" style={{ minWidth: minStripW }}>
             <div className={`absolute inset-x-0 top-0 ${PLOT_H}`} aria-hidden="true">
               {ticks.map((t) => (
                 <div key={t} className={`absolute inset-x-0 border-t ${t === 0 ? 'border-border-strong' : 'border-border'}`} style={{ bottom: `${(t / max) * 100}%` }} />
@@ -144,11 +145,11 @@ export function GroupedColumns({
             <ol className="relative flex">
               {buckets.map((b) => (
                 <li key={b.key} className="flex min-w-0 flex-1 flex-col items-center" title={b.context ? `${b.label}: ${b.context}` : undefined}>
-                  <div className={`flex ${PLOT_H} w-full items-stretch justify-center gap-1 px-1`}>
+                  <div className={`flex ${PLOT_H} w-full items-stretch justify-center gap-1 px-0.5`}>
                     {shown.map((s) => {
                       const value = b.values[s.key] ?? 0;
                       const cellLabel = `${s.label}, ${b.label}: ${fmtInt(value)}`;
-                      const width = narrow ? 'w-10' : 'w-6';
+                      const width = narrow ? 'w-10' : wide ? 'w-3' : 'w-6';
                       if (value <= 0) return <span key={s.key} className={`${width} shrink-0`} aria-hidden="true" />;
                       const body = (
                         <span className="relative flex h-full w-full flex-col justify-end">

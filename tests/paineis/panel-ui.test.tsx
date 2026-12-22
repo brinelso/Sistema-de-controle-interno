@@ -82,6 +82,7 @@ describe('páginas das visões', () => {
     render(<PainelNegociosPage />);
     expect(await screen.findByText('Acesso negado')).toBeTruthy();
     expect(screen.getByRole('link', { name: /Voltar para Painéis/ }).getAttribute('href')).toBe('/paineis');
+    expect(screen.queryByRole('group', { name: 'Período' })).toBeNull();
   });
 
   it('erro de carregamento oferece nova tentativa', async () => {
